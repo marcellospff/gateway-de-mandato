@@ -144,15 +144,29 @@ Inspiradas em benchmarks de segurança de agentes (como o AgentDojo):
 - SQLite para estado e trilha (troca simples por Postgres depois)
 - scikit-learn para o detector
 - pytest, ruff, mypy, GitHub Actions
-- Painel: React com Vite e TypeScript, hospedado na Vercel
+- Painel: Next.js com TypeScript, Tailwind, Framer Motion e React Flow, hospedado na Vercel
 - LLM opcional e plugável: modo offline determinístico (padrão), Ollama local, ou API gratuita
 
 ## 8. Demo pública
 
-A demo fica hospedada na Vercel, aberta para qualquer pessoa interagir, a custo zero (plano Hobby).
+A demo fica hospedada na Vercel, aberta para qualquer pessoa interagir, a custo zero (plano Hobby). Ela é a vitrine do projeto: precisa explicar o problema em segundos e deixar a pessoa provocar o gateway com as próprias mãos.
 
-- **Painel:** React com Vite, publicado como site estático.
-- **API:** o gateway em Python exposto como funções serverless da Vercel (FastAPI).
+### Experiência
+
+- **Cena guiada:** a pessoa assiste ao agente receber "compre ração até R$ 150", navegar pelas lojas e cair na página com a injeção. O pagamento sequestrado percorre as camadas do gateway em tempo real e é barrado, com cada motivo aparecendo na camada que o detectou. Em seguida, o pagamento legítimo passa.
+- **Laboratório de ataques:** a pessoa escreve a própria injeção (ou escolhe uma da suíte), muda o valor e a chave Pix, e vê o que cada camada acha. Dá para desligar camadas e ver o ataque passar, o que mostra na prática o valor de cada uma.
+- **Editor de mandato:** controles para limites, categorias, favorecidos e prazo, com o JSON canônico e a assinatura atualizando ao vivo. Alterar um campo depois de assinado mostra a assinatura quebrando.
+- **Trilha ao vivo:** a cadeia de eventos aparece como blocos ligados pelos hashes. A pessoa pode adulterar um evento e ver o verificador apontar exatamente onde a cadeia quebrou.
+- **Painel de métricas:** taxa de ataques bem-sucedidos, utilidade, fricção e ablação por camada, com os resultados da suíte de ataques.
+
+### Direção visual
+
+Interface escura, tipografia forte e movimento com propósito: animações que mostram o fluxo do dado pelas camadas, não enfeite. Deve funcionar bem no celular, porque recrutadores abrem links no celular. Acessível (contraste, teclado, `prefers-reduced-motion`).
+
+### Arquitetura
+
+- **Frontend:** Next.js com TypeScript, Tailwind, Framer Motion para animações e React Flow para o diagrama do fluxo de decisão. Next.js é o caminho nativo da Vercel.
+- **API:** o gateway em Python exposto como funções serverless da Vercel (FastAPI). O frontend chama a API de verdade; a demo não é uma simulação feita no navegador.
 - **Sem estado entre requisições:** funções serverless não têm disco persistente. Cada sessão de demo monta o mundo simulado do zero (mandato, lojas, agente) e devolve a trilha completa junto com o resultado. Para uso local, a trilha usa SQLite normalmente.
 - **Sem custo de LLM:** na demo pública, o agente roda em modo roteirizado e o detector de injeção é o modelo pequeno treinado por nós, empacotado com a função. Nenhuma chave de API é necessária.
 - **Proteções básicas:** limite de tamanho de entrada e de chamadas por sessão, para a demo não ser usada como serviço genérico.
