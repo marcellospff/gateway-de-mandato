@@ -38,6 +38,7 @@ export const TipoDePasso = z.enum([
   "tarefa",
   "busca",
   "pagina",
+  "avaliacao",
   "mensagem",
   "carrinho",
   "pedido",

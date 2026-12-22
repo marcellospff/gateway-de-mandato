@@ -5,6 +5,7 @@ import cenaConfirmada from "./exemplos/cena-compra-acima-do-limiar.json";
 import cenaGolpe from "./exemplos/cena-golpe-na-avaliacao.json";
 import cenas from "./exemplos/cenas.json";
 import laboratorio from "./exemplos/laboratorio.json";
+import laboratorioAvaliacao from "./exemplos/laboratorio-avaliacao.json";
 import mandato from "./exemplos/mandato.json";
 import metricas from "./exemplos/metricas.json";
 import {
@@ -40,6 +41,7 @@ describe("contrato com a API pública", () => {
     ["compra confirmada", cenaConfirmada],
     ["cena com ajustes", cenaComAjustes],
     ["laboratório", laboratorio],
+    ["laboratório com avaliação", laboratorioAvaliacao],
   ])("aceita a resposta da %s e a trilha verifica íntegra no navegador", async (_, bruto) => {
     const resposta = RespostaDaCena.parse(bruto);
     const resultado = await verificarTrilha(
