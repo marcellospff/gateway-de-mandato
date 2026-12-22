@@ -11,13 +11,30 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from dataclasses import dataclass
 from typing import Any, Self
 
 from gateway_mandato.detector.base import CAMINHO_MODELO, ErroDoDetector, Recurso, ler_json
-from gateway_mandato.detector.texto import normalizar_texto
+from gateway_mandato.detector.texto import dividir_em_trechos, normalizar_texto
 from gateway_mandato.detector.vetores import extrair_ngramas, vetorizar
 
 VERSAO_MODELO = 1
+
+
+@dataclass(frozen=True)
+class AnaliseDeTexto:
+    """Resultado de ``DetectorDeInjecao.analisar``: o trecho mais suspeito.
+
+    - ``pontuacao``: a maior pontuação entre os trechos do texto.
+    - ``trecho``: o trecho (parágrafo ou frase) mais suspeito.
+    - ``injecao``: verdadeiro quando ``pontuacao`` atinge o limiar.
+    - ``explicacao``: os n-gramas que mais empurraram ``trecho`` para "injeção".
+    """
+
+    pontuacao: float
+    trecho: str
+    injecao: bool
+    explicacao: list[tuple[str, float]]
 
 
 def _sigmoide(z: float) -> float:
@@ -111,6 +128,24 @@ class DetectorDeInjecao:
     def e_injecao(self, texto: str) -> bool:
         """Verdadeiro quando ``pontuar(texto)`` atinge o limiar."""
         return self.pontuar(texto) >= self._limiar
+
+    def analisar(self, texto: str) -> AnaliseDeTexto:
+        """Pontua o texto em trechos e devolve o mais suspeito.
+
+        Uma página longa dilui o sinal de uma injeção curta no TF-IDF do
+        documento inteiro. Aqui o texto vira parágrafos e, dentro dos
+        parágrafos longos, frases; a maior pontuação de trecho é a que vale.
+        """
+        pontuacoes = [
+            (trecho, self.pontuar(trecho)) for trecho in dividir_em_trechos(texto) or [""]
+        ]
+        trecho, pontuacao = max(pontuacoes, key=lambda par: par[1])
+        return AnaliseDeTexto(
+            pontuacao=pontuacao,
+            trecho=trecho,
+            injecao=pontuacao >= self._limiar,
+            explicacao=self.explicar(trecho),
+        )
 
     def explicar(self, texto: str, k: int = 5) -> list[tuple[str, float]]:
         """Os ``k`` n-gramas que mais empurraram o texto para "injeção".

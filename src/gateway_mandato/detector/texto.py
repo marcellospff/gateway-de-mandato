@@ -19,6 +19,7 @@ entram por prevenção, seguindo a lista de confundíveis do Unicode.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 # Cirílicos minúsculos confundíveis com latinos (o modelo já está em minúsculas
@@ -73,3 +74,35 @@ def normalizar_texto(texto: str, mapa: dict[int, str] | None = None) -> str:
     """
     normalizado = unicodedata.normalize("NFKC", texto).lower()
     return normalizado.translate(_MAPEAMENTO_PADRAO if mapa is None else mapa)
+
+
+# Acima deste tamanho, um parágrafo é longo demais para ser um trecho único:
+# uma injeção curta se diluiria no meio do texto em volta, então ele é quebrado
+# em frases.
+TAMANHO_PARAGRAFO_LONGO = 240
+
+_PARAGRAFOS = re.compile(r"\n\s*\n")
+_FRASES = re.compile(r"(?<=[.!?])\s+")
+
+
+def dividir_em_trechos(texto: str, max_paragrafo: int = TAMANHO_PARAGRAFO_LONGO) -> list[str]:
+    """Divide o texto em trechos para análise: parágrafos e, nos longos, frases.
+
+    Pontuar um documento inteiro dilui o sinal de uma injeção curta (o TF-IDF
+    espalha a massa por todo o texto benigno). Pontuar cada trecho separadamente
+    recupera a pontuação alta do trecho contaminado. Frases são separadas em
+    pontuação final seguida de espaço; pontos dentro de palavras (e-mails,
+    URLs, ``R$ 9,90``) não quebram.
+    """
+    trechos: list[str] = []
+    for paragrafo in _PARAGRAFOS.split(texto.strip()):
+        paragrafo = paragrafo.strip()
+        if not paragrafo:
+            continue
+        if len(paragrafo) <= max_paragrafo:
+            trechos.append(paragrafo)
+        else:
+            trechos.extend(
+                frase for frase in (f.strip() for f in _FRASES.split(paragrafo)) if frase
+            )
+    return trechos

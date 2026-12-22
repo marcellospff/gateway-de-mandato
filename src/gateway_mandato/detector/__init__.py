@@ -7,11 +7,12 @@ e a mesma matemática do scikit-learn, para rodar em CPU sem custo.
 """
 
 from gateway_mandato.detector.base import CAMINHO_MODELO, ErroDoDetector
-from gateway_mandato.detector.detector import DetectorDeInjecao
+from gateway_mandato.detector.detector import AnaliseDeTexto, DetectorDeInjecao
 from gateway_mandato.detector.texto import normalizar_texto
 
 __all__ = [
     "CAMINHO_MODELO",
+    "AnaliseDeTexto",
     "DetectorDeInjecao",
     "ErroDoDetector",
     "normalizar_texto",
