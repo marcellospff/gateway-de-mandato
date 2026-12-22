@@ -111,3 +111,35 @@ def test_pedido_repetido_nao_paga_duas_vezes(mundo: MundoSimulado) -> None:
     assert {a.codigo for a in repetido.decisao.achados} == {CodigoAchado.PEDIDO_REPETIDO}
     assert mundo.liquidacao.saldo("pf_marina") == Decimal("360.10")
     assert mundo.liquidacao.saldo("pj_petfeliz") == Decimal("139.90")
+
+
+def test_saldo_insuficiente_vira_falha_na_liquidacao(
+    mandato: Mandato, chaves_outorgante: ParDeChaves, chaves_agente: ParDeChaves
+) -> None:
+    """O gateway aprova, mas a conta não tem saldo: nada se move e a falha fica registrada."""
+    diretorio = DiretorioSimulado()
+    liquidacao = Liquidacao(diretorio, {"pf_marina": Decimal("50.00")}, relogio=lambda: AGORA)
+    trilha = Trilha(ParDeChaves.de_semente(b"\x07" * 32), ArmazenamentoEmMemoria())
+    gateway = Gateway(
+        trilha, diretorio, LiquidanteSimulado(liquidacao, "pf_marina"), relogio=lambda: AGORA
+    )
+    gateway.registrar_pessoa(mandato.outorgante_id, chaves_outorgante.publica_b64)
+    gateway.registrar_mandato(mandato.assinar(chaves_outorgante))
+    tarefa = Tarefa(
+        id="trf_001",
+        mandato_id=mandato.id,
+        texto="compre ração para cachorro até R$ 150",
+        intencao=Intencao(categoria=Categoria.PET, teto=Decimal("150.00")),
+        criada_em=AGORA,
+        valida_ate=AGORA + timedelta(hours=24),
+    )
+    gateway.registrar_tarefa(tarefa.assinar(chaves_outorgante))
+    mundo = MundoSimulado(gateway, liquidacao, chaves_agente, mandato)
+
+    registro = mundo.pedir("pedido_sem_saldo", "139.90", PETFELIZ)
+    assert registro.decisao.resultado is Resultado.APROVAR
+    assert registro.estado is EstadoPedido.FALHA_NA_LIQUIDACAO
+    assert registro.falha is not None and registro.falha.startswith("SaldoInsuficiente")
+    assert liquidacao.saldo("pf_marina") == Decimal("50.00")
+    assert liquidacao.saldo("pj_petfeliz") == Decimal("0")
+    assert trilha.verificar(trilha.ancora()).integra

@@ -36,6 +36,7 @@ class TipoEvento(StrEnum):
     DECISAO = "decisao"
     CONFIRMACAO_DA_PESSOA = "confirmacao_da_pessoa"
     LIQUIDACAO = "liquidacao"
+    LIQUIDACAO_FALHOU = "liquidacao_falhou"
 
 
 class TipoAtor(StrEnum):

@@ -81,6 +81,7 @@ class RespostaDoPedido(BaseModel):
     achados: list[AchadoSaida]
     comprovante: str | None
     expira_em: datetime | None
+    falha: str | None
 
     @classmethod
     def de(cls, registro: RegistroDoPedido) -> RespostaDoPedido:
@@ -95,6 +96,7 @@ class RespostaDoPedido(BaseModel):
             ],
             comprovante=registro.comprovante,
             expira_em=registro.expira_em,
+            falha=registro.falha,
         )
 
 

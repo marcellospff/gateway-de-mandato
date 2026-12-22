@@ -139,3 +139,18 @@ def test_app_padrao_sobe() -> None:
     from gateway_mandato.api import app
 
     assert TestClient(app).get("/saude").status_code == 200
+
+
+def test_falha_na_liquidacao_aparece_na_resposta(
+    cliente: TestClient, chaves_outorgante: ParDeChaves, chaves_agente: ParDeChaves
+) -> None:
+    class ForaDoAr:
+        def liquidar(self, pedido: PedidoDePagamento) -> str:
+            raise ConnectionError("indisponível")
+
+    cliente.app.state.gateway._liquidante = ForaDoAr()  # type: ignore[attr-defined]
+    _tarefa(cliente, chaves_outorgante)
+    resposta = _pedir(cliente, chaves_agente, "pedido_falha1", "139.90", "loja@petfeliz.com.br")
+    assert resposta["resultado"] == "aprovar"
+    assert resposta["estado"] == "falha_na_liquidacao"
+    assert resposta["falha"] == "ConnectionError: indisponível"

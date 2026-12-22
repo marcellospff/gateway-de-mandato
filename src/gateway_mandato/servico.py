@@ -56,7 +56,12 @@ class NaoEncontrado(ErroDoGateway):
 
 class Liquidante(Protocol):
     def liquidar(self, pedido: PedidoDePagamento) -> str:
-        """Executa a transferência e devolve o identificador do comprovante."""
+        """Executa a transferência e devolve o identificador do comprovante.
+
+        Pode levantar qualquer exceção quando a transferência não acontece (saldo
+        insuficiente, conta inexistente, sistema fora do ar). O gateway trata a falha:
+        o pedido fica em ``FALHA_NA_LIQUIDACAO`` e a falha vai para a trilha.
+        """
         ...
 
 
@@ -77,6 +82,7 @@ class EstadoPedido(StrEnum):
     BLOQUEADO = "bloqueado"
     RECUSADO_PELA_PESSOA = "recusado_pela_pessoa"
     EXPIRADO = "expirado"
+    FALHA_NA_LIQUIDACAO = "falha_na_liquidacao"
 
 
 @dataclass
@@ -86,6 +92,7 @@ class RegistroDoPedido:
     estado: EstadoPedido
     comprovante: str | None = None
     expira_em: datetime | None = None
+    falha: str | None = None
 
 
 @dataclass
@@ -404,18 +411,33 @@ class Gateway:
         )
 
     def _liquidar(self, registro: RegistroDoPedido, agora: datetime) -> None:
-        registro.comprovante = self._liquidante.liquidar(registro.pedido)
+        pedido = registro.pedido
+        try:
+            comprovante = self._liquidante.liquidar(pedido)
+        except Exception as erro:  # a liquidação é externa: qualquer falha é tratada aqui
+            registro.estado = EstadoPedido.FALHA_NA_LIQUIDACAO
+            registro.falha = f"{type(erro).__name__}: {erro}"
+            self.trilha.registrar(
+                TipoEvento.LIQUIDACAO_FALHOU,
+                GATEWAY,
+                agora,
+                mandato_id=pedido.mandato_id,
+                tarefa_id=pedido.tarefa_id,
+                dados={"pedido_id": pedido.id, "falha": registro.falha},
+            )
+            return
+        registro.comprovante = comprovante
         registro.estado = EstadoPedido.LIQUIDADO
         self.trilha.registrar(
             TipoEvento.LIQUIDACAO,
             GATEWAY,
             agora,
-            mandato_id=registro.pedido.mandato_id,
-            tarefa_id=registro.pedido.tarefa_id,
+            mandato_id=pedido.mandato_id,
+            tarefa_id=pedido.tarefa_id,
             dados={
-                "pedido_id": registro.pedido.id,
-                "comprovante": registro.comprovante,
-                "valor": str(registro.pedido.valor),
-                "chave_pix": registro.pedido.chave_pix,
+                "pedido_id": pedido.id,
+                "comprovante": comprovante,
+                "valor": str(pedido.valor),
+                "chave_pix": pedido.chave_pix,
             },
         )

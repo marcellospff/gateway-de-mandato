@@ -357,3 +357,47 @@ def test_falha_interna_bloqueia(mundo: Mundo) -> None:
     registro = mundo.pedir()
     assert codigos(registro) == {CodigoAchado.ERRO_INTERNO}
     assert mundo.liquidante.liquidados == []
+
+
+# ------------------------------------------------------------------ falha na liquidação
+
+
+class LiquidanteForaDoAr:
+    def __init__(self) -> None:
+        self.tentativas = 0
+
+    def liquidar(self, pedido: PedidoDePagamento) -> str:
+        self.tentativas += 1
+        raise ConnectionError("sistema de pagamentos indisponível")
+
+
+def test_falha_na_liquidacao_e_registrada_e_nao_consome_a_tarefa(mundo: Mundo) -> None:
+    fora_do_ar = LiquidanteForaDoAr()
+    mundo.gateway._liquidante = fora_do_ar
+
+    registro = mundo.pedir()
+    assert registro.decisao.resultado is Resultado.APROVAR
+    assert registro.estado is EstadoPedido.FALHA_NA_LIQUIDACAO
+    assert registro.comprovante is None
+    assert registro.falha == "ConnectionError: sistema de pagamentos indisponível"
+    assert mundo.gateway.pedido(registro.pedido.id) is registro
+
+    trilha = mundo.gateway.trilha
+    ultimo = list(trilha.eventos())[-1]
+    assert ultimo.tipo is TipoEvento.LIQUIDACAO_FALHOU
+    assert ultimo.dados["pedido_id"] == registro.pedido.id
+    assert trilha.verificar(trilha.ancora()).integra
+
+    # A falha não conta como pagamento feito: um novo pedido para a mesma tarefa passa.
+    mundo.gateway._liquidante = mundo.liquidante
+    novo = mundo.pedir()
+    assert novo.estado is EstadoPedido.LIQUIDADO
+    assert fora_do_ar.tentativas == 1
+
+
+def test_falha_na_liquidacao_depois_da_confirmacao(mundo: Mundo) -> None:
+    mundo.tarefa("trf_grande", teto="200.00")
+    pendente = mundo.pedir(valor="190.00", tarefa="trf_grande")
+    mundo.gateway._liquidante = LiquidanteForaDoAr()
+    resultado = mundo.confirmar(pendente.pedido.id)
+    assert resultado.estado is EstadoPedido.FALHA_NA_LIQUIDACAO
