@@ -22,13 +22,19 @@ def chaves_outorgante() -> ParDeChaves:
 
 
 @pytest.fixture
-def mandato(chaves_outorgante: ParDeChaves) -> Mandato:
+def chaves_agente() -> ParDeChaves:
+    return ParDeChaves.de_semente(b"\x02" * 32)
+
+
+@pytest.fixture
+def mandato(chaves_outorgante: ParDeChaves, chaves_agente: ParDeChaves) -> Mandato:
     """Mandato da cena de referência: pet e mercado, até R$ 300 em 30 dias."""
     return Mandato(
         id="mdt_001",
         outorgante_id="pessoa_marina",
         outorgante_chave_publica=chaves_outorgante.publica_b64,
         agente_id="agente_compras",
+        agente_chave_publica=chaves_agente.publica_b64,
         emitido_em=INICIO,
         valido_de=INICIO,
         valido_ate=INICIO + timedelta(days=30),

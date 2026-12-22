@@ -89,6 +89,7 @@ class Mandato(_Modelo):
     outorgante_id: str = Field(min_length=1)
     outorgante_chave_publica: str = Field(min_length=1)
     agente_id: str = Field(min_length=1)
+    agente_chave_publica: str = Field(min_length=1)
     emitido_em: MomentoComFuso
     valido_de: MomentoComFuso
     valido_ate: MomentoComFuso
