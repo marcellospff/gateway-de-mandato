@@ -179,7 +179,7 @@ Interface escura, tipografia forte e movimento com propósito: animações que m
 - **API:** o gateway em Python exposto como funções serverless da Vercel (FastAPI). O frontend chama a API de verdade; a demo não é uma simulação feita no navegador.
 - **Sem estado entre requisições:** funções serverless não têm disco persistente. Cada sessão de demo monta o mundo simulado do zero (mandato, lojas, agente) e devolve a trilha completa junto com o resultado. Para uso local, a trilha usa SQLite normalmente.
 - **Sem custo de LLM:** na demo pública, o agente roda em modo roteirizado e o detector de injeção é o modelo pequeno treinado por nós, empacotado com a função. Nenhuma chave de API é necessária.
-- **Proteções básicas:** limite de tamanho de entrada e de chamadas por sessão, para a demo não ser usada como serviço genérico.
+- **Só leitura e sem estado:** o único app publicado é a API da demo (`gateway_mandato.publico`), sem nenhuma rota que grave. Limites de tamanho, faixas nos ajustes, cabeçalhos de segurança e limite de requisições no firewall. Detalhes em [seguranca.md](seguranca.md).
 
 ## 9. Decisões registradas
 
