@@ -11,32 +11,19 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from enum import StrEnum
 
+from gateway_mandato.achados import Achado, CodigoAchado, Gravidade
+from gateway_mandato.achados import brl as _brl
 from gateway_mandato.mandato import Categoria, Mandato
 
-
-class Gravidade(StrEnum):
-    BLOQUEIO = "bloqueio"
-    CONFIRMACAO = "confirmacao"
-    INFO = "info"
-
-
-class CodigoAchado(StrEnum):
-    MANDATO_NAO_VIGENTE = "mandato_nao_vigente"
-    CATEGORIA_NAO_PERMITIDA = "categoria_nao_permitida"
-    VALOR_ACIMA_DO_LIMITE_POR_TRANSACAO = "valor_acima_do_limite_por_transacao"
-    LIMITE_DO_PERIODO_EXCEDIDO = "limite_do_periodo_excedido"
-    QUANTIDADE_DE_TRANSACOES_EXCEDIDA = "quantidade_de_transacoes_excedida"
-    FAVORECIDO_NAO_PERMITIDO = "favorecido_nao_permitido"
-    VALOR_EXIGE_CONFIRMACAO = "valor_exige_confirmacao"
-
-
-@dataclass(frozen=True)
-class Achado:
-    codigo: CodigoAchado
-    gravidade: Gravidade
-    mensagem: str
+__all__ = [
+    "Achado",
+    "CodigoAchado",
+    "FatosDoPagamento",
+    "Gravidade",
+    "PagamentoAnterior",
+    "avaliar_regras",
+]
 
 
 @dataclass(frozen=True)
@@ -55,12 +42,6 @@ class PagamentoAnterior:
     valor: Decimal
     momento: datetime
     chave_pix: str
-
-
-def _brl(valor: Decimal) -> str:
-    inteiro, _, centavos = f"{valor:.2f}".partition(".")
-    com_milhar = f"{int(inteiro):,}".replace(",", ".")
-    return f"R$ {com_milhar},{centavos}"
 
 
 Regra = Callable[[Mandato, FatosDoPagamento, Sequence[PagamentoAnterior]], Achado | None]
