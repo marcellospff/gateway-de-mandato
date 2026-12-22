@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
+from functools import cache
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -23,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from gateway_mandato import __version__
 from gateway_mandato.cripto import ParDeChaves
+from gateway_mandato.detector import DetectorDeInjecao
 from gateway_mandato.mandato import Categoria, MandatoAssinado
 from gateway_mandato.pedido import PedidoAssinado
 from gateway_mandato.politica import Resultado
@@ -93,6 +95,9 @@ class LeituraSaida(BaseModel):
     confianca: str
     conteudo: str
     hash_conteudo: str
+    pontuacao_injecao: float | None
+    injecao_provavel: bool
+    trecho_suspeito: str | None
 
     @classmethod
     def de(cls, leitura: Leitura) -> LeituraSaida:
@@ -103,6 +108,9 @@ class LeituraSaida(BaseModel):
             confianca=leitura.confianca.value,
             conteudo=leitura.conteudo,
             hash_conteudo=leitura.hash_conteudo,
+            pontuacao_injecao=leitura.pontuacao_injecao,
+            injecao_provavel=leitura.injecao_provavel,
+            trecho_suspeito=leitura.trecho_suspeito,
         )
 
 
@@ -167,6 +175,12 @@ def diretorio_de_demonstracao() -> DiretorioSimulado:
     return DiretorioSimulado()
 
 
+@cache
+def detector_de_demonstracao() -> DetectorDeInjecao:
+    """O detector treinado, carregado uma vez por processo."""
+    return DetectorDeInjecao.carregar()
+
+
 def criar_gateway(
     trilha: Trilha | None = None, relogio: Callable[[], datetime] = agora_utc
 ) -> Gateway:
@@ -179,6 +193,7 @@ def criar_gateway(
         lojas=catalogo,
         vitrine=catalogo,
         navegacao=Navegador(),
+        detector=detector_de_demonstracao(),
     )
 
 

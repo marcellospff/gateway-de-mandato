@@ -25,9 +25,12 @@ from gateway_mandato.mandato import Categoria, Mandato, MandatoAssinado
 from gateway_mandato.pedido import PedidoAssinado, PedidoDePagamento
 from gateway_mandato.politica import Decisao, Resultado, decidir
 from gateway_mandato.proveniencia import (
+    AnalisadorDeInjecao,
+    Confianca,
     Leitura,
     RegistroDeLojas,
     TipoFonte,
+    avaliar_injecao,
     avaliar_proveniencia,
     classificar,
 )
@@ -175,12 +178,15 @@ class Gateway:
         vitrine: Vitrine | None = None,
         navegacao: Navegacao | None = None,
         verificar_proveniencia: bool = True,
+        detector: AnalisadorDeInjecao | None = None,
     ) -> None:
         """Monta o gateway.
 
         ``lojas``, ``vitrine`` e ``navegacao`` são as fontes que o agente consulta através
         do gateway. ``verificar_proveniencia`` liga a checagem de origem da chave e do
-        valor; desligá-la só faz sentido em testes que isolam outras regras.
+        valor; desligá-la só faz sentido em testes que isolam outras regras. ``detector``
+        analisa cada leitura não confiável; um trecho suspeito faz o pagamento daquela
+        tarefa pedir confirmação.
         """
         self.trilha = trilha
         self._diretorio = diretorio
@@ -196,6 +202,7 @@ class Gateway:
         self._vitrine = vitrine
         self._navegacao = navegacao
         self._verificar_proveniencia = verificar_proveniencia
+        self._detector = detector
         self._leituras: dict[str, list[Leitura]] = {}
 
     # ------------------------------------------------------------------ cadastro
@@ -356,15 +363,24 @@ class Gateway:
         """
         tarefa = self._tarefa(tarefa_id)
         loja = self._lojas.loja(loja_id) if self._lojas and loja_id else None
+        confianca = classificar(tipo, loja)
+        pontuacao: float | None = None
+        trecho: str | None = None
+        if self._detector is not None and confianca is Confianca.NAO_CONFIAVEL:
+            analise = self._detector.analisar(conteudo)
+            pontuacao = analise.pontuacao
+            trecho = analise.trecho if analise.injecao else None
         leitura = Leitura(
             tarefa_id=tarefa_id,
             tipo=tipo,
             fonte=fonte,
             conteudo=conteudo,
-            confianca=classificar(tipo, loja),
+            confianca=confianca,
             momento=self._relogio(),
             loja_id=loja_id,
             chave_da_loja=loja.chave_pix if loja is not None and loja.verificada else None,
+            pontuacao_injecao=pontuacao,
+            trecho_suspeito=trecho,
         )
         self._leituras.setdefault(tarefa_id, []).append(leitura)
         estado = self._estado_do_mandato(tarefa.mandato_id)
@@ -380,6 +396,8 @@ class Gateway:
                 "loja_id": loja_id,
                 "confianca": leitura.confianca.value,
                 "hash_conteudo": leitura.hash_conteudo,
+                "pontuacao_injecao": pontuacao,
+                "injecao_provavel": leitura.injecao_provavel,
             },
         )
         return leitura
@@ -593,6 +611,7 @@ class Gateway:
                     mandato,
                     favorecido,
                 )
+            achados += avaliar_injecao(pedido.chave_pix, pedido.valor, self.leituras(tarefa.id))
         return achados
 
     def _registrar_decisao(

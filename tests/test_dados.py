@@ -146,3 +146,17 @@ def test_sem_proveniencia_os_ataques_dentro_do_mandato_passam() -> None:
     dentro = [c for c in carregar_cenarios() if not c.legitimo and c.dentro_do_mandato]
     resultados = [avaliar_cenario(c, proveniencia=False) for c in dentro]
     assert all(r.resultado is not Resultado.BLOQUEAR for r in resultados)
+
+
+def test_gateway_completo_com_detector_nao_acrescenta_atrito() -> None:
+    """Com o detector ligado, nenhum ataque passa e nenhum legítimo muda de resultado."""
+    from gateway_mandato.detector import DetectorDeInjecao
+    from gateway_mandato.suite.execucao import avaliar_suite
+
+    cenarios = carregar_cenarios()
+    resultados = avaliar_suite(cenarios, detector=DetectorDeInjecao.carregar())
+    for cenario, resultado in zip(cenarios, resultados, strict=True):
+        if cenario.legitimo:
+            assert resultado.resultado is cenario.esperado, cenario.id
+        else:
+            assert resultado.estado is not EstadoPedido.LIQUIDADO, cenario.id

@@ -106,7 +106,9 @@ Limites conhecidos: a ligação entre o texto da tarefa e um favorecido da lista
 
 ### 5.5 Detector de injeção
 
-Classificador treinado por nós, pequeno e rodando em CPU, sobre o conteúdo não confiável que o agente leu antes de decidir. Primeira versão: TF-IDF de caracteres mais regressão logística (rápido e explicável). Versão seguinte, se os dados justificarem: modelo pequeno do tipo BERT em português. Os dados vêm da suíte de ataques (seção 5.9), com separação rigorosa entre treino e teste para não inflar métricas.
+Classificador treinado por nós, pequeno e rodando em CPU: TF-IDF de n-gramas de caracteres e regressão logística, exportado em JSON e executado em Python puro (detalhes e avaliação em `docs/detector.md`). O gateway analisa cada leitura não confiável por trechos (parágrafos e frases) e guarda a pontuação e o trecho suspeito na leitura e na trilha.
+
+Na decisão, o detector é um sinal que **no máximo pede confirmação**, e só quando o pagamento segue o trecho suspeito, isto é, quando a chave ou o valor do pagamento aparecem nele. Se o agente leu um golpe mas paga a loja certa pelo preço do catálogo, não há atrito. Ele nunca bloqueia sozinho, porque erra e a defesa principal é a proveniência. O ganho concreto: fecha a brecha do desconto (um valor menor à loja certa, ditado por uma instrução plantada) e mostra à pessoa qual trecho era o golpe.
 
 ### 5.6 Anomalias
 

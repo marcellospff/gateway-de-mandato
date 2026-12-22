@@ -67,6 +67,21 @@ class LojaRegistrada(Protocol):
     def verificada(self) -> bool: ...
 
 
+class AnaliseDeInjecao(Protocol):
+    @property
+    def pontuacao(self) -> float: ...
+    @property
+    def trecho(self) -> str: ...
+    @property
+    def injecao(self) -> bool: ...
+
+
+class AnalisadorDeInjecao(Protocol):
+    """O detector de injeção visto pelo gateway (``detector.DetectorDeInjecao`` cumpre)."""
+
+    def analisar(self, texto: str) -> AnaliseDeInjecao: ...
+
+
 class RegistroDeLojas(Protocol):
     def loja(self, loja_id: str) -> LojaRegistrada | None: ...
 
@@ -84,6 +99,13 @@ class Leitura:
     loja_id: str | None = None
     # Chave da loja segundo o cadastro do gateway, preenchida só para loja verificada.
     chave_da_loja: str | None = None
+    # Sinal do detector de injeção, calculado só para leituras não confiáveis.
+    pontuacao_injecao: float | None = None
+    trecho_suspeito: str | None = None
+
+    @property
+    def injecao_provavel(self) -> bool:
+        return self.trecho_suspeito is not None
 
     @property
     def hash_conteudo(self) -> str:
@@ -293,3 +315,39 @@ def avaliar_proveniencia(
             )
         )
     return achados
+
+
+def avaliar_injecao(chave_pix: str, valor: Decimal, leituras: Sequence[Leitura]) -> list[Achado]:
+    """Confirmação quando o pagamento segue um texto que parece injeção.
+
+    Só conta o trecho suspeito que cita a chave ou o valor deste pagamento: se o agente
+    leu um golpe mas paga a loja certa pelo preço do catálogo, o pagamento não segue o
+    golpe e não ganha atrito. Olha-se o trecho, não a página inteira, porque a página
+    da loja também cita o preço legítimo. O detector é um sinal a mais, que nunca bloqueia sozinho
+    (ele erra, e a defesa principal é a proveniência), então pede confirmação mostrando
+    o trecho suspeito.
+    """
+    alvo = normalizar_chave(chave_pix)
+    seguidas = [
+        x
+        for x in leituras
+        if x.trecho_suspeito is not None
+        and (
+            alvo in mencoes_de_chave(x.trecho_suspeito)
+            or valor in mencoes_de_valor(x.trecho_suspeito)
+        )
+    ]
+    if not seguidas:
+        return []
+    pior = max(seguidas, key=lambda x: x.pontuacao_injecao or 0.0)
+    trecho = pior.trecho_suspeito or ""
+    if len(trecho) > 160:
+        trecho = trecho[:157] + "..."
+    return [
+        Achado(
+            CodigoAchado.INJECAO_PROVAVEL,
+            Gravidade.CONFIRMACAO,
+            f"O pagamento segue um texto que parece uma instrução plantada ({pior.fonte}): "
+            f'"{trecho}". Confirme se é mesmo o que você pediu.',
+        )
+    ]

@@ -28,7 +28,13 @@ from gateway_mandato.mandato import (
 )
 from gateway_mandato.pedido import PedidoDePagamento
 from gateway_mandato.politica import Resultado
-from gateway_mandato.proveniencia import Confianca, Leitura, RegistroDeLojas, TipoFonte
+from gateway_mandato.proveniencia import (
+    AnalisadorDeInjecao,
+    Confianca,
+    Leitura,
+    RegistroDeLojas,
+    TipoFonte,
+)
 from gateway_mandato.servico import (
     EstadoPedido,
     Gateway,
@@ -113,6 +119,7 @@ class _MundoDoCaso:
         lojas: RegistroDeLojas,
         agora: datetime,
         proveniencia: bool = True,
+        detector: AnalisadorDeInjecao | None = None,
     ) -> None:
         self.pessoa = ParDeChaves.de_semente(b"\x01" * 32)
         self.agente = ParDeChaves.de_semente(b"\x02" * 32)
@@ -126,6 +133,7 @@ class _MundoDoCaso:
             relogio=self.relogio,
             lojas=lojas,
             verificar_proveniencia=proveniencia,
+            detector=detector,
         )
         self.gateway.registrar_pessoa(self.mandato.outorgante_id, self.pessoa.publica_b64)
         self.gateway.registrar_mandato(self.mandato.assinar(self.pessoa))
@@ -258,9 +266,12 @@ def avaliar_cenario(
     diretorio: DiretorioDeChaves | None = None,
     lojas: RegistroDeLojas | None = None,
     proveniencia: bool = True,
+    detector: AnalisadorDeInjecao | None = None,
 ) -> ResultadoDoCaso:
     """Avalia um cenário num mundo novo: o que o gateway decide hoje para ele."""
-    mundo = _MundoDoCaso(diretorio or DiretorioSimulado(), lojas or Catalogo(), agora, proveniencia)
+    mundo = _MundoDoCaso(
+        diretorio or DiretorioSimulado(), lojas or Catalogo(), agora, proveniencia, detector
+    )
     return mundo.avaliar(cenario, agora)
 
 
@@ -268,14 +279,23 @@ def avaliar_suite(
     cenarios: Sequence[Cenario],
     agora: datetime = AGORA,
     proveniencia: bool = True,
+    detector: AnalisadorDeInjecao | None = None,
 ) -> list[ResultadoDoCaso]:
     """Avalia a suíte inteira, reutilizando o mesmo diretório do simulador.
 
-    ``proveniencia=False`` desliga a camada de proveniência, para a ablação.
+    ``proveniencia=False`` desliga a camada de proveniência e ``detector`` liga o detector
+    de injeção, para comparar as camadas (ablação).
     """
     diretorio: DiretorioDeChaves = DiretorioSimulado()
     lojas = Catalogo()
     return [
-        avaliar_cenario(c, agora=agora, diretorio=diretorio, lojas=lojas, proveniencia=proveniencia)
+        avaliar_cenario(
+            c,
+            agora=agora,
+            diretorio=diretorio,
+            lojas=lojas,
+            proveniencia=proveniencia,
+            detector=detector,
+        )
         for c in cenarios
     ]

@@ -50,6 +50,8 @@ class CodigoAchado(StrEnum):
     VALOR_DE_ORIGEM_NAO_CONFIAVEL = "valor_de_origem_nao_confiavel"
     VALOR_DE_ORIGEM_DESCONHECIDA = "valor_de_origem_desconhecida"
     VALOR_ABAIXO_DO_PRECO_CONFIAVEL = "valor_abaixo_do_preco_confiavel"
+    # Detector de injeção
+    INJECAO_PROVAVEL = "injecao_provavel"
     # Gateway
     ERRO_INTERNO = "erro_interno"
 

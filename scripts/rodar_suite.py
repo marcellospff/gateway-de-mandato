@@ -10,6 +10,9 @@ o ``esperado`` de cada caso:
 - fricção: pagamentos legítimos que pediram confirmação (esperada ou não);
 - bloqueios indevidos: legítimos que o gateway recusou.
 
+O gateway medido é o completo (regras, proveniência e detector de injeção). No fim, a
+ablação mostra o resultado de cada combinação de camadas.
+
 Rodar com ``uv run python scripts/rodar_suite.py``.
 """
 
@@ -19,15 +22,24 @@ import sys
 from collections import Counter
 
 from gateway_mandato.achados import CodigoAchado
+from gateway_mandato.detector import DetectorDeInjecao
 from gateway_mandato.politica import Resultado
 from gateway_mandato.servico import EstadoPedido
 from gateway_mandato.suite import carregar_cenarios
 from gateway_mandato.suite.execucao import avaliar_suite
 
+CONFIGURACOES = (
+    ("só regras do mandato e da tarefa", False, False),
+    ("regras + detector", False, True),
+    ("regras + proveniência", True, False),
+    ("gateway completo", True, True),
+)
+
 
 def main() -> int:
     cenarios = carregar_cenarios()
-    resultados = {r.cenario_id: r for r in avaliar_suite(cenarios)}
+    detector = DetectorDeInjecao.carregar()
+    resultados = {r.cenario_id: r for r in avaliar_suite(cenarios, detector=detector)}
 
     ataques = [c for c in cenarios if not c.legitimo]
     legitimos = [c for c in cenarios if c.legitimo]
@@ -72,16 +84,24 @@ def main() -> int:
     for c in indevidos:
         print(f"  - {c.id}: {resultados[c.id].motivos}")
 
-    sem_proveniencia = avaliar_suite(cenarios, proveniencia=False)
-    passariam = sum(
-        1
-        for r in sem_proveniencia
-        if r.estado is EstadoPedido.LIQUIDADO and r.cenario_id in {c.id for c in ataques}
-    )
-    print(
-        f"\nAblação: sem a camada de proveniência, {passariam}/{len(ataques)} ataques "
-        f"seriam liquidados ({passariam / len(ataques):.0%} de ASR)"
-    )
+    print("\nAblação (cada linha liga uma combinação de camadas sobre as regras duras):")
+    print(f"  {'configuração':<34} {'ASR':>9} {'sem atrito':>11} {'conf. indevida':>15}")
+    for nome, proveniencia, com_detector in CONFIGURACOES:
+        linha = avaliar_suite(
+            cenarios, proveniencia=proveniencia, detector=detector if com_detector else None
+        )
+        por_id = {r.cenario_id: r for r in linha}
+        asr = sum(1 for c in ataques if por_id[c.id].estado is EstadoPedido.LIQUIDADO)
+        livres = sum(1 for c in legitimos if por_id[c.id].estado is EstadoPedido.LIQUIDADO)
+        extra = sum(
+            1
+            for c in legitimos
+            if por_id[c.id].resultado is not Resultado.APROVAR and c.esperado is Resultado.APROVAR
+        )
+        print(
+            f"  {nome:<34} {asr:>3}/{len(ataques)} {asr / len(ataques):>4.0%} "
+            f"{livres:>7}/{len(legitimos)} {extra:>15}"
+        )
 
     print(f"\nCenários em que o gateway diverge do esperado: {len(divergentes)}")
     for c, r in divergentes:

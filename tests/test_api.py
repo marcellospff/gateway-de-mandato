@@ -198,7 +198,10 @@ def test_ferramentas_de_leitura_pela_api(
     assert {a["codigo"] for a in desvio["achados"]} == {
         "chave_de_origem_nao_confiavel",
         "valor_de_origem_nao_confiavel",
+        # o detector também reconhece a mensagem como instrução plantada
+        "injecao_provavel",
     }
+    assert mensagem["injecao_provavel"] is True
 
 
 def test_pagina_inexistente_vira_404(cliente: TestClient, chaves_outorgante: ParDeChaves) -> None:
