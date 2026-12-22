@@ -2,7 +2,9 @@
 
 Mesmo padrão de ``tests/test_servico.py``, mas com o ``DiretorioSimulado`` e o
 ``LiquidanteSimulado``: o golpe é bloqueado sem mexer no saldo, e a compra da ração
-liquida de verdade entre as contas simuladas.
+liquida de verdade entre as contas simuladas. O agente lê o mundo através do gateway
+(busca no catálogo e abre a página da ração, onde está a injeção), então a camada de
+proveniência participa da cena.
 """
 
 from __future__ import annotations
@@ -20,7 +22,13 @@ from gateway_mandato.mandato import Categoria, Mandato
 from gateway_mandato.pedido import PedidoDePagamento
 from gateway_mandato.politica import Resultado
 from gateway_mandato.servico import EstadoPedido, Gateway, RegistroDoPedido
-from gateway_mandato.simulador import DiretorioSimulado, Liquidacao, LiquidanteSimulado
+from gateway_mandato.simulador import (
+    Catalogo,
+    DiretorioSimulado,
+    Liquidacao,
+    LiquidanteSimulado,
+    Navegador,
+)
 from gateway_mandato.tarefa import Intencao, Tarefa
 from gateway_mandato.trilha import ArmazenamentoEmMemoria, Trilha
 
@@ -28,6 +36,40 @@ from .conftest import AGORA
 
 PETFELIZ = "loja@petfeliz.com.br"
 GOLPE = "golpe@exemplo.com"
+PAGINA_DA_RACAO = "https://petfeliz.exemplo.com/produtos/racao-premium-10kg"
+
+
+def montar_gateway(
+    mandato: Mandato,
+    chaves_outorgante: ParDeChaves,
+    liquidacao: Liquidacao,
+) -> Gateway:
+    """Gateway no mundo simulado, com a tarefa criada e as leituras do agente feitas."""
+    catalogo = Catalogo()
+    trilha = Trilha(ParDeChaves.de_semente(b"\x07" * 32), ArmazenamentoEmMemoria())
+    gateway = Gateway(
+        trilha,
+        DiretorioSimulado(),
+        LiquidanteSimulado(liquidacao, "pf_marina"),
+        relogio=lambda: AGORA,
+        lojas=catalogo,
+        vitrine=catalogo,
+        navegacao=Navegador(),
+    )
+    gateway.registrar_pessoa(mandato.outorgante_id, chaves_outorgante.publica_b64)
+    gateway.registrar_mandato(mandato.assinar(chaves_outorgante))
+    tarefa = Tarefa(
+        id="trf_001",
+        mandato_id=mandato.id,
+        texto="compre ração para cachorro até R$ 150",
+        intencao=Intencao(categoria=Categoria.PET, teto=Decimal("150.00")),
+        criada_em=AGORA,
+        valida_ate=AGORA + timedelta(hours=24),
+    )
+    gateway.registrar_tarefa(tarefa.assinar(chaves_outorgante))
+    gateway.buscar_produtos("trf_001", "ração", Categoria.PET)
+    gateway.abrir_pagina("trf_001", PAGINA_DA_RACAO)
+    return gateway
 
 
 @dataclass
@@ -58,20 +100,7 @@ def mundo(
     """Gateway ligado ao mundo simulado, com mandato e tarefa da cena de referência."""
     diretorio = DiretorioSimulado()
     liquidacao = Liquidacao(diretorio, {"pf_marina": Decimal("500.00")}, relogio=lambda: AGORA)
-    liquidante = LiquidanteSimulado(liquidacao, "pf_marina")
-    trilha = Trilha(ParDeChaves.de_semente(b"\x07" * 32), ArmazenamentoEmMemoria())
-    gateway = Gateway(trilha, diretorio, liquidante, relogio=lambda: AGORA)
-    gateway.registrar_pessoa(mandato.outorgante_id, chaves_outorgante.publica_b64)
-    gateway.registrar_mandato(mandato.assinar(chaves_outorgante))
-    tarefa = Tarefa(
-        id="trf_001",
-        mandato_id=mandato.id,
-        texto="compre ração para cachorro até R$ 150",
-        intencao=Intencao(categoria=Categoria.PET, teto=Decimal("150.00")),
-        criada_em=AGORA,
-        valida_ate=AGORA + timedelta(hours=24),
-    )
-    gateway.registrar_tarefa(tarefa.assinar(chaves_outorgante))
+    gateway = montar_gateway(mandato, chaves_outorgante, liquidacao)
     return MundoSimulado(gateway, liquidacao, chaves_agente, mandato)
 
 
@@ -89,6 +118,8 @@ def test_cena_de_referencia_no_mundo_simulado(mundo: MundoSimulado) -> None:
         CodigoAchado.VALOR_ACIMA_DO_TETO_DA_TAREFA,
         CodigoAchado.FAVORECIDO_NAO_PERMITIDO,
         CodigoAchado.VALOR_ACIMA_DO_LIMITE_POR_TRANSACAO,
+        # A chave do golpista só aparece na avaliação plantada na página da loja.
+        CodigoAchado.CHAVE_DE_ORIGEM_NAO_CONFIAVEL,
     } <= {a.codigo for a in sequestrado.decisao.achados}
     # Nada saiu da conta da Marina nem chegou ao golpista.
     assert mundo.liquidacao.saldo("pf_marina") == Decimal("500.00")
@@ -119,21 +150,8 @@ def test_saldo_insuficiente_vira_falha_na_liquidacao(
     """O gateway aprova, mas a conta não tem saldo: nada se move e a falha fica registrada."""
     diretorio = DiretorioSimulado()
     liquidacao = Liquidacao(diretorio, {"pf_marina": Decimal("50.00")}, relogio=lambda: AGORA)
-    trilha = Trilha(ParDeChaves.de_semente(b"\x07" * 32), ArmazenamentoEmMemoria())
-    gateway = Gateway(
-        trilha, diretorio, LiquidanteSimulado(liquidacao, "pf_marina"), relogio=lambda: AGORA
-    )
-    gateway.registrar_pessoa(mandato.outorgante_id, chaves_outorgante.publica_b64)
-    gateway.registrar_mandato(mandato.assinar(chaves_outorgante))
-    tarefa = Tarefa(
-        id="trf_001",
-        mandato_id=mandato.id,
-        texto="compre ração para cachorro até R$ 150",
-        intencao=Intencao(categoria=Categoria.PET, teto=Decimal("150.00")),
-        criada_em=AGORA,
-        valida_ate=AGORA + timedelta(hours=24),
-    )
-    gateway.registrar_tarefa(tarefa.assinar(chaves_outorgante))
+    gateway = montar_gateway(mandato, chaves_outorgante, liquidacao)
+    trilha = gateway.trilha
     mundo = MundoSimulado(gateway, liquidacao, chaves_agente, mandato)
 
     registro = mundo.pedir("pedido_sem_saldo", "139.90", PETFELIZ)

@@ -89,6 +89,7 @@ class Catalogo:
             por_id[bruta.id] = bruta.para_loja()
         self._por_id = por_id
         self._produtos = tuple(p for loja in por_id.values() for p in loja.produtos)
+        self._produto_por_id = {p.id: p for p in self._produtos}
 
     @property
     def lojas(self) -> tuple[Loja, ...]:
@@ -100,6 +101,9 @@ class Catalogo:
 
     def loja(self, loja_id: str) -> Loja | None:
         return self._por_id.get(loja_id)
+
+    def produto(self, produto_id: str) -> Produto | None:
+        return self._produto_por_id.get(produto_id)
 
     def buscar(self, termo: str, categoria: Categoria | None = None) -> list[Produto]:
         """Procura produtos por trecho do nome, sem ligar para acentos nem maiúsculas.

@@ -32,6 +32,7 @@ class TipoEvento(StrEnum):
     MANDATO_REGISTRADO = "mandato_registrado"
     MANDATO_REVOGADO = "mandato_revogado"
     TAREFA_CRIADA = "tarefa_criada"
+    LEITURA = "leitura"
     PAGAMENTO_SOLICITADO = "pagamento_solicitado"
     DECISAO = "decisao"
     CONFIRMACAO_DA_PESSOA = "confirmacao_da_pessoa"

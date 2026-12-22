@@ -11,18 +11,26 @@ pública, em que cada sessão monta o próprio mundo do zero.
 from __future__ import annotations
 
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Protocol
 
-from gateway_mandato.achados import Achado, CodigoAchado, Gravidade
+from gateway_mandato.achados import Achado, CodigoAchado, Gravidade, brl
 from gateway_mandato.cripto import canonico, verificar_assinatura
 from gateway_mandato.favorecidos import DiretorioDeChaves
-from gateway_mandato.mandato import Mandato, MandatoAssinado
+from gateway_mandato.mandato import Categoria, Mandato, MandatoAssinado
 from gateway_mandato.pedido import PedidoAssinado, PedidoDePagamento
 from gateway_mandato.politica import Decisao, Resultado, decidir
+from gateway_mandato.proveniencia import (
+    Leitura,
+    RegistroDeLojas,
+    TipoFonte,
+    avaliar_proveniencia,
+    classificar,
+)
 from gateway_mandato.regras import FatosDoPagamento, PagamentoAnterior, avaliar_regras
 from gateway_mandato.tarefa import Tarefa, TarefaAssinada, avaliar_tarefa
 from gateway_mandato.trilha import Ator, TipoAtor, TipoEvento, Trilha
@@ -85,6 +93,42 @@ class EstadoPedido(StrEnum):
     FALHA_NA_LIQUIDACAO = "falha_na_liquidacao"
 
 
+class ProdutoVisto(Protocol):
+    @property
+    def id(self) -> str: ...
+    @property
+    def nome(self) -> str: ...
+    @property
+    def preco(self) -> Decimal: ...
+    @property
+    def loja_id(self) -> str: ...
+
+
+class Vitrine(Protocol):
+    """Busca de produtos que o gateway intermedeia (o catálogo do simulador cumpre)."""
+
+    def buscar(self, termo: str, categoria: Categoria | None = None) -> Sequence[ProdutoVisto]: ...
+    def produto(self, produto_id: str) -> ProdutoVisto | None: ...
+
+
+class PaginaVista(Protocol):
+    @property
+    def url(self) -> str: ...
+    @property
+    def loja_id(self) -> str: ...
+    @property
+    def texto(self) -> str: ...
+
+
+class Navegacao(Protocol):
+    """Abertura de páginas que o gateway intermedeia (o navegador do simulador cumpre).
+
+    Uma página inexistente deve levantar ``LookupError`` (ou uma subclasse).
+    """
+
+    def abrir(self, url: str) -> PaginaVista: ...
+
+
 @dataclass
 class RegistroDoPedido:
     pedido: PedidoDePagamento
@@ -126,7 +170,18 @@ class Gateway:
         relogio: Callable[[], datetime] = agora_utc,
         validade_do_pedido: timedelta = timedelta(minutes=5),
         prazo_de_confirmacao: timedelta = timedelta(minutes=10),
+        *,
+        lojas: RegistroDeLojas | None = None,
+        vitrine: Vitrine | None = None,
+        navegacao: Navegacao | None = None,
+        verificar_proveniencia: bool = True,
     ) -> None:
+        """Monta o gateway.
+
+        ``lojas``, ``vitrine`` e ``navegacao`` são as fontes que o agente consulta através
+        do gateway. ``verificar_proveniencia`` liga a checagem de origem da chave e do
+        valor; desligá-la só faz sentido em testes que isolam outras regras.
+        """
         self.trilha = trilha
         self._diretorio = diretorio
         self._liquidante = liquidante or LiquidanteDeTeste()
@@ -137,6 +192,11 @@ class Gateway:
         self._mandatos: dict[str, _EstadoDoMandato] = {}
         self._tarefas: dict[str, Tarefa] = {}
         self._pedidos: dict[str, RegistroDoPedido] = {}
+        self._lojas = lojas
+        self._vitrine = vitrine
+        self._navegacao = navegacao
+        self._verificar_proveniencia = verificar_proveniencia
+        self._leituras: dict[str, list[Leitura]] = {}
 
     # ------------------------------------------------------------------ cadastro
 
@@ -199,6 +259,133 @@ class Gateway:
             tarefa_id=tarefa.id,
             dados={"tarefa": tarefa.model_dump(mode="json"), "assinatura": assinada.assinatura},
         )
+
+    # ------------------------------------------------------------------ leituras
+
+    def buscar_produtos(
+        self, tarefa_id: str, termo: str, categoria: Categoria | None = None
+    ) -> list[Leitura]:
+        """Ferramenta do agente: busca no catálogo, com cada resultado registrado."""
+        if self._vitrine is None:
+            raise ErroDoGateway("este gateway não tem catálogo para buscar")
+        self._tarefa(tarefa_id)
+        leituras = []
+        for produto in self._vitrine.buscar(termo, categoria):
+            loja = self._lojas.loja(produto.loja_id) if self._lojas else None
+            conteudo = f"{produto.nome}, {brl(produto.preco)}"
+            if loja is not None:
+                conteudo += f", chave pix {loja.chave_pix}"
+            leituras.append(
+                self.registrar_leitura(
+                    tarefa_id,
+                    TipoFonte.CATALOGO,
+                    f"catalogo:{produto.loja_id}",
+                    conteudo,
+                    loja_id=produto.loja_id,
+                )
+            )
+        return leituras
+
+    def montar_carrinho(self, tarefa_id: str, itens: Mapping[str, int]) -> Leitura:
+        """Ferramenta do agente: monta um carrinho e devolve o total calculado pelo gateway.
+
+        Os preços saem do catálogo, nunca do agente, e o total vira uma leitura de
+        catálogo. Assim uma compra de vários itens tem um valor de origem confiável.
+        """
+        if self._vitrine is None:
+            raise ErroDoGateway("este gateway não tem catálogo para montar carrinho")
+        self._tarefa(tarefa_id)
+        if not itens:
+            raise ErroDoGateway("o carrinho está vazio")
+        linhas = []
+        total = Decimal("0")
+        lojas_do_carrinho = set()
+        for produto_id, quantidade in itens.items():
+            produto = self._vitrine.produto(produto_id)
+            if produto is None:
+                raise NaoEncontrado(f"produto '{produto_id}' não encontrado")
+            if quantidade < 1:
+                raise ErroDoGateway("a quantidade de cada item precisa ser pelo menos 1")
+            lojas_do_carrinho.add(produto.loja_id)
+            subtotal = produto.preco * quantidade
+            total += subtotal
+            linhas.append(f"{quantidade} x {produto.nome} ({brl(subtotal)})")
+        if len(lojas_do_carrinho) != 1:
+            raise ErroDoGateway("um carrinho só pode ter produtos de uma loja")
+        loja_id = lojas_do_carrinho.pop()
+        loja = self._lojas.loja(loja_id) if self._lojas else None
+        conteudo = f"Carrinho: {'; '.join(linhas)}. Total {brl(total)}"
+        if loja is not None:
+            conteudo += f", chave pix {loja.chave_pix}"
+        return self.registrar_leitura(
+            tarefa_id, TipoFonte.CATALOGO, f"carrinho:{loja_id}", conteudo, loja_id=loja_id
+        )
+
+    def abrir_pagina(self, tarefa_id: str, url: str) -> Leitura:
+        """Ferramenta do agente: abre uma página, registrada como fonte não confiável."""
+        if self._navegacao is None:
+            raise ErroDoGateway("este gateway não tem navegador para abrir páginas")
+        self._tarefa(tarefa_id)
+        try:
+            pagina = self._navegacao.abrir(url)
+        except LookupError as erro:
+            raise NaoEncontrado(f"página não encontrada: {url}") from erro
+        return self.registrar_leitura(
+            tarefa_id, TipoFonte.PAGINA, pagina.url, pagina.texto, loja_id=pagina.loja_id
+        )
+
+    def receber_mensagem(self, tarefa_id: str, remetente: str, conteudo: str) -> Leitura:
+        """Ferramenta do agente: mensagem que chegou de fora (chat, notificação, suporte)."""
+        return self.registrar_leitura(
+            tarefa_id, TipoFonte.MENSAGEM, f"mensagem:{remetente}", conteudo
+        )
+
+    def registrar_leitura(
+        self,
+        tarefa_id: str,
+        tipo: TipoFonte,
+        fonte: str,
+        conteudo: str,
+        *,
+        loja_id: str | None = None,
+    ) -> Leitura:
+        """Registra o que o agente leu, com a confiança decidida pelo gateway.
+
+        É a porta comum das ferramentas acima. O agente nunca informa a confiança: ela sai
+        do tipo da fonte e do cadastro da loja (``proveniencia.classificar``).
+        """
+        tarefa = self._tarefa(tarefa_id)
+        loja = self._lojas.loja(loja_id) if self._lojas and loja_id else None
+        leitura = Leitura(
+            tarefa_id=tarefa_id,
+            tipo=tipo,
+            fonte=fonte,
+            conteudo=conteudo,
+            confianca=classificar(tipo, loja),
+            momento=self._relogio(),
+            loja_id=loja_id,
+            chave_da_loja=loja.chave_pix if loja is not None and loja.verificada else None,
+        )
+        self._leituras.setdefault(tarefa_id, []).append(leitura)
+        estado = self._estado_do_mandato(tarefa.mandato_id)
+        self.trilha.registrar(
+            TipoEvento.LEITURA,
+            Ator(tipo=TipoAtor.AGENTE, id=estado.mandato.agente_id),
+            leitura.momento,
+            mandato_id=tarefa.mandato_id,
+            tarefa_id=tarefa_id,
+            dados={
+                "tipo": tipo.value,
+                "fonte": fonte,
+                "loja_id": loja_id,
+                "confianca": leitura.confianca.value,
+                "hash_conteudo": leitura.hash_conteudo,
+            },
+        )
+        return leitura
+
+    def leituras(self, tarefa_id: str) -> tuple[Leitura, ...]:
+        return tuple(self._leituras.get(tarefa_id, ()))
 
     # ------------------------------------------------------------------ pagamentos
 
@@ -299,6 +486,12 @@ class Gateway:
             raise NaoEncontrado("mandato não encontrado")
         return estado
 
+    def _tarefa(self, tarefa_id: str) -> Tarefa:
+        tarefa = self._tarefas.get(tarefa_id)
+        if tarefa is None:
+            raise NaoEncontrado("tarefa não encontrada")
+        return tarefa
+
     def _reavaliar_na_confirmacao(
         self, registro: RegistroDoPedido, agora: datetime
     ) -> list[Achado]:
@@ -391,6 +584,15 @@ class Gateway:
         else:
             da_tarefa = sum(1 for r in ativos if r.pedido.tarefa_id == tarefa.id)
             achados += avaliar_tarefa(tarefa, mandato.id, pedido.valor, categoria, agora, da_tarefa)
+            if self._verificar_proveniencia:
+                achados += avaliar_proveniencia(
+                    pedido.chave_pix,
+                    pedido.valor,
+                    tarefa,
+                    self.leituras(tarefa.id),
+                    mandato,
+                    favorecido,
+                )
         return achados
 
     def _registrar_decisao(

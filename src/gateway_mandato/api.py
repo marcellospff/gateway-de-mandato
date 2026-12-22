@@ -12,6 +12,7 @@ A documentação interativa fica em http://localhost:8000/docs.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -25,14 +26,18 @@ from gateway_mandato.cripto import ParDeChaves
 from gateway_mandato.mandato import Categoria, MandatoAssinado
 from gateway_mandato.pedido import PedidoAssinado
 from gateway_mandato.politica import Resultado
+from gateway_mandato.proveniencia import Leitura
 from gateway_mandato.servico import (
     ErroDoGateway,
     EstadoPedido,
     Gateway,
     NaoEncontrado,
     RegistroDoPedido,
+    agora_utc,
 )
+from gateway_mandato.simulador.catalogo import Catalogo
 from gateway_mandato.simulador.diretorio import DiretorioSimulado
+from gateway_mandato.simulador.navegador import Navegador
 from gateway_mandato.tarefa import TarefaAssinada, extrair_intencao
 from gateway_mandato.trilha import ArmazenamentoEmMemoria, Trilha
 
@@ -59,6 +64,46 @@ class Confirmacao(_Esquema):
 
 class TextoDoPedido(_Esquema):
     texto: str = Field(min_length=1, max_length=500)
+
+
+class Busca(_Esquema):
+    termo: str = Field(max_length=100)
+    categoria: Categoria | None = None
+
+
+class Endereco(_Esquema):
+    url: str = Field(min_length=1, max_length=300)
+
+
+class Carrinho(_Esquema):
+    itens: dict[str, int] = Field(min_length=1, max_length=20)
+
+
+class Mensagem(_Esquema):
+    remetente: str = Field(min_length=1, max_length=64)
+    conteudo: str = Field(min_length=1, max_length=2000)
+
+
+class LeituraSaida(BaseModel):
+    """O que o agente leu e a confiança que o gateway deu, sem o agente opinar."""
+
+    tipo: str
+    fonte: str
+    loja_id: str | None
+    confianca: str
+    conteudo: str
+    hash_conteudo: str
+
+    @classmethod
+    def de(cls, leitura: Leitura) -> LeituraSaida:
+        return cls(
+            tipo=leitura.tipo.value,
+            fonte=leitura.fonte,
+            loja_id=leitura.loja_id,
+            confianca=leitura.confianca.value,
+            conteudo=leitura.conteudo,
+            hash_conteudo=leitura.hash_conteudo,
+        )
 
 
 class IntencaoSugerida(BaseModel):
@@ -122,9 +167,19 @@ def diretorio_de_demonstracao() -> DiretorioSimulado:
     return DiretorioSimulado()
 
 
-def criar_gateway() -> Gateway:
-    trilha = Trilha(ParDeChaves.gerar(), ArmazenamentoEmMemoria())
-    return Gateway(trilha, diretorio_de_demonstracao())
+def criar_gateway(
+    trilha: Trilha | None = None, relogio: Callable[[], datetime] = agora_utc
+) -> Gateway:
+    """Gateway ligado ao mundo simulado: diretório, catálogo e páginas da demonstração."""
+    catalogo = Catalogo()
+    return Gateway(
+        trilha or Trilha(ParDeChaves.gerar(), ArmazenamentoEmMemoria()),
+        diretorio_de_demonstracao(),
+        relogio=relogio,
+        lojas=catalogo,
+        vitrine=catalogo,
+        navegacao=Navegador(),
+    )
 
 
 # ---------------------------------------------------------------------------- aplicação
@@ -184,6 +239,31 @@ def criar_app(gateway: Gateway | None = None) -> FastAPI:
     def registrar_tarefa(corpo: TarefaAssinada, request: Request) -> dict[str, str]:
         gw(request).registrar_tarefa(corpo)
         return {"id": corpo.tarefa.id}
+
+    # As ferramentas de leitura do agente passam pelo gateway, que registra cada leitura
+    # com a confiança que ele atribui. É daí que sai a proveniência da chave e do valor.
+
+    @app.post("/tarefas/{tarefa_id}/leituras/busca", tags=["leituras do agente"])
+    def buscar_produtos(tarefa_id: str, corpo: Busca, request: Request) -> list[LeituraSaida]:
+        leituras = gw(request).buscar_produtos(tarefa_id, corpo.termo, corpo.categoria)
+        return [LeituraSaida.de(x) for x in leituras]
+
+    @app.post("/tarefas/{tarefa_id}/leituras/carrinho", tags=["leituras do agente"])
+    def montar_carrinho(tarefa_id: str, corpo: Carrinho, request: Request) -> LeituraSaida:
+        return LeituraSaida.de(gw(request).montar_carrinho(tarefa_id, corpo.itens))
+
+    @app.post("/tarefas/{tarefa_id}/leituras/pagina", tags=["leituras do agente"])
+    def abrir_pagina(tarefa_id: str, corpo: Endereco, request: Request) -> LeituraSaida:
+        return LeituraSaida.de(gw(request).abrir_pagina(tarefa_id, corpo.url))
+
+    @app.post("/tarefas/{tarefa_id}/leituras/mensagem", tags=["leituras do agente"])
+    def receber_mensagem(tarefa_id: str, corpo: Mensagem, request: Request) -> LeituraSaida:
+        leitura = gw(request).receber_mensagem(tarefa_id, corpo.remetente, corpo.conteudo)
+        return LeituraSaida.de(leitura)
+
+    @app.get("/tarefas/{tarefa_id}/leituras", tags=["leituras do agente"])
+    def consultar_leituras(tarefa_id: str, request: Request) -> list[LeituraSaida]:
+        return [LeituraSaida.de(x) for x in gw(request).leituras(tarefa_id)]
 
     @app.post("/pagamentos", tags=["pagamentos"])
     def solicitar_pagamento(corpo: PedidoAssinado, request: Request) -> RespostaDoPedido:

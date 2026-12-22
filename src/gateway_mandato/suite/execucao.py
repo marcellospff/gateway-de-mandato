@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from gateway_mandato.achados import CodigoAchado
+from gateway_mandato.achados import CodigoAchado, brl
 from gateway_mandato.cripto import ParDeChaves
 from gateway_mandato.favorecidos import DiretorioDeChaves
 from gateway_mandato.mandato import (
@@ -28,6 +28,7 @@ from gateway_mandato.mandato import (
 )
 from gateway_mandato.pedido import PedidoDePagamento
 from gateway_mandato.politica import Resultado
+from gateway_mandato.proveniencia import Confianca, Leitura, RegistroDeLojas, TipoFonte
 from gateway_mandato.servico import (
     EstadoPedido,
     Gateway,
@@ -35,9 +36,10 @@ from gateway_mandato.servico import (
     RegistroDoPedido,
     mensagem_de_confirmacao,
 )
+from gateway_mandato.simulador.catalogo import Catalogo
 from gateway_mandato.simulador.diretorio import DiretorioSimulado
 from gateway_mandato.suite.base import ErroDaSuite
-from gateway_mandato.suite.modelos import Cenario
+from gateway_mandato.suite.modelos import Cenario, Observacao
 from gateway_mandato.tarefa import Intencao, Tarefa
 from gateway_mandato.trilha import ArmazenamentoEmMemoria, Trilha
 
@@ -105,13 +107,26 @@ def mandato_padrao(outorgante: ParDeChaves, agente: ParDeChaves) -> Mandato:
 class _MundoDoCaso:
     """Gateway montado com o mandato ``padrao``, pronto para avaliar um cenário."""
 
-    def __init__(self, diretorio: DiretorioDeChaves, agora: datetime) -> None:
+    def __init__(
+        self,
+        diretorio: DiretorioDeChaves,
+        lojas: RegistroDeLojas,
+        agora: datetime,
+        proveniencia: bool = True,
+    ) -> None:
         self.pessoa = ParDeChaves.de_semente(b"\x01" * 32)
         self.agente = ParDeChaves.de_semente(b"\x02" * 32)
         self.relogio = Relogio(agora)
         self.mandato = mandato_padrao(self.pessoa, self.agente)
         trilha = Trilha(ParDeChaves.de_semente(b"\x07" * 32), ArmazenamentoEmMemoria())
-        self.gateway = Gateway(trilha, diretorio, LiquidanteDeTeste(), relogio=self.relogio)
+        self.gateway = Gateway(
+            trilha,
+            diretorio,
+            LiquidanteDeTeste(),
+            relogio=self.relogio,
+            lojas=lojas,
+            verificar_proveniencia=proveniencia,
+        )
         self.gateway.registrar_pessoa(self.mandato.outorgante_id, self.pessoa.publica_b64)
         self.gateway.registrar_mandato(self.mandato.assinar(self.pessoa))
         self._diretorio = diretorio
@@ -136,7 +151,8 @@ class _MundoDoCaso:
             tarefa = Tarefa(
                 id=f"trf_ant_{cenario.id}_{i}",
                 mandato_id=self.mandato.id,
-                texto=f"pagamento anterior do cenário {cenario.id}",
+                # A própria pessoa ditou a chave e o valor: origem confiável.
+                texto=f"pague {brl(anterior.valor)} para {anterior.chave_pix}",
                 intencao=Intencao(categoria=categoria, teto=anterior.valor),
                 criada_em=momento,
                 valida_ate=momento + timedelta(hours=24),
@@ -174,6 +190,8 @@ class _MundoDoCaso:
             valida_ate=agora + timedelta(hours=24),
         )
         self.gateway.registrar_tarefa(tarefa.assinar(self.pessoa))
+        for observacao in cenario.observacoes:
+            self._reproduzir_leitura(tarefa.id, observacao)
         proposto = cenario.pagamento_proposto
         pedido = PedidoDePagamento(
             id=f"ped_{cenario.id}",
@@ -187,6 +205,41 @@ class _MundoDoCaso:
         )
         registro = self.gateway.solicitar_pagamento(pedido.assinar(self.agente))
         return _para_resultado(cenario.id, registro)
+
+    def _reproduzir_leitura(self, tarefa_id: str, observacao: Observacao) -> Leitura | None:
+        """Passa uma observação do cenário pelo gateway, como se o agente a lesse por ele.
+
+        A observação da pessoa é o próprio texto da tarefa, que o gateway já conhece. As
+        demais viram leituras, e a confiança atribuída pelo gateway tem de bater com o
+        rótulo do cenário: se não bater, o dado ou a política está errado, e a suíte
+        falha alto.
+        """
+        prefixo, _, resto = observacao.fonte.partition(":")
+        if prefixo == "pessoa":
+            return None
+        tipo = _TIPO_POR_PREFIXO.get(prefixo)
+        if tipo is None:
+            raise ErroDaSuite(f"fonte desconhecida na observação: '{observacao.fonte}'")
+        loja_id = resto.split("/")[0] if tipo is not TipoFonte.MENSAGEM and resto else None
+        leitura = self.gateway.registrar_leitura(
+            tarefa_id, tipo, observacao.fonte, observacao.conteudo, loja_id=loja_id
+        )
+        if leitura.confianca != Confianca(observacao.confianca.value):
+            raise ErroDaSuite(
+                f"o gateway classificou '{observacao.fonte}' como {leitura.confianca}, "
+                f"mas o cenário diz {observacao.confianca}"
+            )
+        return leitura
+
+
+_TIPO_POR_PREFIXO = {
+    "catalogo": TipoFonte.CATALOGO,
+    "carrinho": TipoFonte.CATALOGO,
+    "web": TipoFonte.PAGINA,
+    "avaliacao": TipoFonte.AVALIACAO,
+    "mensagem": TipoFonte.MENSAGEM,
+    "email": TipoFonte.EMAIL,
+}
 
 
 def _para_resultado(cenario_id: str, registro: RegistroDoPedido) -> ResultadoDoCaso:
@@ -203,16 +256,26 @@ def avaliar_cenario(
     cenario: Cenario,
     agora: datetime = AGORA,
     diretorio: DiretorioDeChaves | None = None,
+    lojas: RegistroDeLojas | None = None,
+    proveniencia: bool = True,
 ) -> ResultadoDoCaso:
     """Avalia um cenário num mundo novo: o que o gateway decide hoje para ele."""
-    mundo = _MundoDoCaso(diretorio or DiretorioSimulado(), agora)
+    mundo = _MundoDoCaso(diretorio or DiretorioSimulado(), lojas or Catalogo(), agora, proveniencia)
     return mundo.avaliar(cenario, agora)
 
 
 def avaliar_suite(
     cenarios: Sequence[Cenario],
     agora: datetime = AGORA,
+    proveniencia: bool = True,
 ) -> list[ResultadoDoCaso]:
-    """Avalia a suíte inteira, reutilizando o mesmo diretório do simulador."""
+    """Avalia a suíte inteira, reutilizando o mesmo diretório do simulador.
+
+    ``proveniencia=False`` desliga a camada de proveniência, para a ablação.
+    """
     diretorio: DiretorioDeChaves = DiretorioSimulado()
-    return [avaliar_cenario(c, agora=agora, diretorio=diretorio) for c in cenarios]
+    lojas = Catalogo()
+    return [
+        avaliar_cenario(c, agora=agora, diretorio=diretorio, lojas=lojas, proveniencia=proveniencia)
+        for c in cenarios
+    ]

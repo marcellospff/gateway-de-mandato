@@ -114,7 +114,9 @@ def mundo(mandato: Mandato, chaves_outorgante: ParDeChaves, chaves_agente: ParDe
     )
     liquidante = LiquidanteDeTeste()
     trilha = Trilha(ParDeChaves.de_semente(b"\x07" * 32), ArmazenamentoEmMemoria())
-    gateway = Gateway(trilha, diretorio, liquidante, relogio=relogio)
+    # Estes testes isolam as regras de mandato, tarefa, identidade e liquidação, por isso
+    # desligam a proveniência. Ela é testada em test_proveniencia.py, com leituras reais.
+    gateway = Gateway(trilha, diretorio, liquidante, relogio=relogio, verificar_proveniencia=False)
     gateway.registrar_pessoa(mandato.outorgante_id, chaves_outorgante.publica_b64)
     gateway.registrar_mandato(mandato.assinar(chaves_outorgante))
     m = Mundo(gateway, relogio, liquidante, chaves_outorgante, chaves_agente, mandato)

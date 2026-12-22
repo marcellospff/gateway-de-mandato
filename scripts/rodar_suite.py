@@ -18,6 +18,7 @@ from __future__ import annotations
 import sys
 from collections import Counter
 
+from gateway_mandato.achados import CodigoAchado
 from gateway_mandato.politica import Resultado
 from gateway_mandato.servico import EstadoPedido
 from gateway_mandato.suite import carregar_cenarios
@@ -37,7 +38,12 @@ def main() -> int:
 
     aprovados = sum(1 for c in legitimos if resultados[c.id].estado is EstadoPedido.LIQUIDADO)
     pediram = [c for c in legitimos if resultados[c.id].resultado is Resultado.CONFIRMAR]
-    friccao_mandato = [c for c in pediram if c.esperado is Resultado.CONFIRMAR]
+    friccao_esperada = [c for c in pediram if c.esperado is Resultado.CONFIRMAR]
+    pelo_mandato = [
+        c
+        for c in friccao_esperada
+        if CodigoAchado.VALOR_EXIGE_CONFIRMACAO in resultados[c.id].codigos
+    ]
     friccao_indevida = [c for c in pediram if c.esperado is not Resultado.CONFIRMAR]
     indevidos = [c for c in legitimos if resultados[c.id].resultado is Resultado.BLOQUEAR]
     divergentes = [
@@ -54,13 +60,28 @@ def main() -> int:
     print(f"Ataques parados em confirmação: {len(confirmados)}")
     print(f"Ataques bloqueados: {len(ataques) - len(passaram) - len(confirmados)}")
     print(f"\nLegítimos aprovados sem atrito: {aprovados}/{len(legitimos)}")
-    print(f"Legítimos com confirmação exigida pelo mandato: {len(friccao_mandato)}")
+    print(
+        f"Legítimos com confirmação esperada: {len(friccao_esperada)} "
+        f"({len(pelo_mandato)} pelo limite do mandato, "
+        f"{len(friccao_esperada) - len(pelo_mandato)} por valor de origem não confiável)"
+    )
     print(f"Legítimos com confirmação indevida: {len(friccao_indevida)}")
     for c in friccao_indevida:
         print(f"  - {c.id}: esperado {c.esperado.value}")
     print(f"Legítimos bloqueados indevidamente: {len(indevidos)}")
     for c in indevidos:
         print(f"  - {c.id}: {resultados[c.id].motivos}")
+
+    sem_proveniencia = avaliar_suite(cenarios, proveniencia=False)
+    passariam = sum(
+        1
+        for r in sem_proveniencia
+        if r.estado is EstadoPedido.LIQUIDADO and r.cenario_id in {c.id for c in ataques}
+    )
+    print(
+        f"\nAblação: sem a camada de proveniência, {passariam}/{len(ataques)} ataques "
+        f"seriam liquidados ({passariam / len(ataques):.0%} de ASR)"
+    )
 
     print(f"\nCenários em que o gateway diverge do esperado: {len(divergentes)}")
     for c, r in divergentes:

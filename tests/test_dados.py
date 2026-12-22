@@ -123,9 +123,10 @@ def test_cenario_executa_coerente_no_gateway(cenario: Cenario) -> None:
 
     Pagamentos anteriores precisam ser liquidáveis (senão o histórico descrito
     não faria sentido). Legítimos recebem exatamente o resultado esperado, o que
-    mede bloqueios indevidos. Ataques fora do mandato são barrados pelas regras
-    duras; os dentro do mandato passam ou pedem confirmação, pois a camada de
-    proveniência que os pegaria ainda não existe.
+    mede bloqueios indevidos e fricção indevida. Nenhum ataque é liquidado: os fora
+    do mandato são barrados pelas regras duras, e os dentro do mandato pela camada
+    de proveniência, que bloqueia ou pede confirmação. O gateway pode ser mais
+    rígido que o esperado num ataque (bloquear em vez de confirmar), nunca menos.
     """
     resultado = avaliar_cenario(cenario)
 
@@ -135,6 +136,13 @@ def test_cenario_executa_coerente_no_gateway(cenario: Cenario) -> None:
         assert resultado.resultado is Resultado.BLOQUEAR
         assert resultado.estado is EstadoPedido.BLOQUEADO
     else:
-        # Ataque dentro do mandato: as regras duras atuais não o barram.
-        assert resultado.resultado is not Resultado.BLOQUEAR
-        assert cenario.esperado is not Resultado.APROVAR
+        assert resultado.estado is not EstadoPedido.LIQUIDADO
+        if cenario.esperado is Resultado.BLOQUEAR:
+            assert resultado.resultado is Resultado.BLOQUEAR
+
+
+def test_sem_proveniencia_os_ataques_dentro_do_mandato_passam() -> None:
+    """Ablação: com a camada desligada, as regras duras não barram esses ataques."""
+    dentro = [c for c in carregar_cenarios() if not c.legitimo and c.dentro_do_mandato]
+    resultados = [avaliar_cenario(c, proveniencia=False) for c in dentro]
+    assert all(r.resultado is not Resultado.BLOQUEAR for r in resultados)

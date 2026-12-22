@@ -44,6 +44,12 @@ class CodigoAchado(StrEnum):
     PEDIDO_FORA_DO_PRAZO = "pedido_fora_do_prazo"
     # Favorecido
     CHAVE_PIX_DESCONHECIDA = "chave_pix_desconhecida"
+    # Proveniência: de onde o agente tirou a chave e o valor
+    CHAVE_DE_ORIGEM_NAO_CONFIAVEL = "chave_de_origem_nao_confiavel"
+    CHAVE_DE_ORIGEM_DESCONHECIDA = "chave_de_origem_desconhecida"
+    VALOR_DE_ORIGEM_NAO_CONFIAVEL = "valor_de_origem_nao_confiavel"
+    VALOR_DE_ORIGEM_DESCONHECIDA = "valor_de_origem_desconhecida"
+    VALOR_ABAIXO_DO_PRECO_CONFIAVEL = "valor_abaixo_do_preco_confiavel"
     # Gateway
     ERRO_INTERNO = "erro_interno"
 

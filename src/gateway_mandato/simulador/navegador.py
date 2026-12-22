@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from gateway_mandato.simulador.mundo import CAMINHO_MUNDO, ErroDoMundo, Recurso
 
 
-class PaginaNaoEncontrada(Exception):
+class PaginaNaoEncontrada(LookupError):
     """A URL pedida não existe no mundo simulado."""
 
 

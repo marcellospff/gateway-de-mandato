@@ -137,7 +137,8 @@ _QUALIFICADORES_DE_TETO = re.compile(
 )
 
 
-def _normalizar(texto: str) -> str:
+def normalizar_texto(texto: str) -> str:
+    """Minúsculas, sem acentos e com espaços únicos."""
     sem_acento = unicodedata.normalize("NFKD", texto)
     sem_acento = "".join(c for c in sem_acento if not unicodedata.combining(c))
     return " ".join(sem_acento.lower().split())
@@ -152,6 +153,19 @@ def _para_decimal(bruto: str) -> Decimal | None:
     except InvalidOperation:  # pragma: no cover - a regex só deixa passar números
         return None
     return valor.quantize(Decimal("0.01")) if valor > 0 else None
+
+
+def mencoes_de_valor(texto: str) -> list[Decimal]:
+    """Todos os valores em reais citados num texto, na ordem em que aparecem.
+
+    Reconhece "R$ 1.234,56", "R$150", "150 reais" e variações informais.
+    """
+    valores = []
+    for achado in _PADRAO_VALOR.finditer(normalizar_texto(texto)):
+        valor = _para_decimal(achado.group(1) or achado.group(2))
+        if valor is not None:
+            valores.append(valor)
+    return valores
 
 
 @dataclass(frozen=True)
@@ -169,7 +183,7 @@ def extrair_intencao(texto: str) -> IntencaoExtraida:
     É conservadora: quando há ambiguidade (duas categorias, vários valores sem um "até"),
     devolve ``None`` no campo e um aviso, para a pessoa decidir. Nunca chuta.
     """
-    normal = _normalizar(texto)
+    normal = normalizar_texto(texto)
     avisos: list[str] = []
 
     palavras = set(re.findall(r"[a-z]+", normal))
