@@ -26,7 +26,7 @@ export function CartaoDoPasso({ passo, atual }: { passo: TPasso; atual: boolean 
     <article
       id={`passo-${passo.numero}`}
       aria-current={atual ? "step" : undefined}
-      className={`border-[1.5px] bg-recibo p-4 ${
+      className={`border-[1.5px] bg-recibo p-4 break-words ${
         atual ? "border-vermelhao shadow-recibo" : "border-tinta"
       }`}
     >
@@ -103,7 +103,9 @@ function BlocoLeitura({ leitura }: { leitura: TLeitura }) {
   return (
     <li className="border border-linha bg-papel p-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="font-mono text-xs break-all text-tinta-2">{leitura.fonte}</span>
+        <span className="min-w-0 font-mono text-xs break-all text-tinta-2">
+          {leitura.fonte}
+        </span>
         <span
           className={`border px-1.5 py-0.5 font-mono text-[10px] tracking-wider uppercase ${
             confiavel
@@ -203,7 +205,9 @@ function BlocoDecisao({ decisao }: { decisao: TDecisao }) {
         <LinhaDoExtrato rotulo="Comprovante" valor={encurtarHash(decisao.comprovante, 10)} />
       )}
       <div className="mt-4 flex items-center justify-between gap-3">
-        <span className="font-mono text-xs break-all text-tinta-3">{decisao.pedido_id}</span>
+        <span className="min-w-0 font-mono text-xs break-all text-tinta-3">
+          {decisao.pedido_id}
+        </span>
         <Selo estado={decisao.estado} />
       </div>
       {decisao.achados.length > 0 && (
@@ -217,7 +221,7 @@ function BlocoDecisao({ decisao }: { decisao: TDecisao }) {
                 >
                   {gravidade.rotulo}
                 </span>
-                <span className="text-tinta-2">{achado.mensagem}</span>
+                <span className="min-w-0 break-words text-tinta-2">{achado.mensagem}</span>
               </li>
             );
           })}

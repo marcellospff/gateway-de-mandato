@@ -26,7 +26,9 @@ export function ResumoFinal({
               key={pagamento.pedido_id}
               className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-dotted border-linha py-2 last:border-b-0"
             >
-              <span className="font-mono text-sm break-all">{pagamento.chave_pix}</span>
+              <span className="min-w-0 font-mono text-sm break-all">
+                {pagamento.chave_pix}
+              </span>
               <span className="flex items-center gap-3">
                 <span className="font-mono text-sm">{formatarReais(pagamento.valor)}</span>
                 <Selo estado={pagamento.estado} />
