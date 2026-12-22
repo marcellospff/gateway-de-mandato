@@ -35,8 +35,8 @@ export function Recibo({
 export function LinhaDoExtrato({ rotulo, valor }: { rotulo: ReactNode; valor: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-dotted border-linha py-1.5 last:border-b-0">
-      <span className="text-sm text-tinta-2">{rotulo}</span>
-      <span className="font-mono text-sm">{valor}</span>
+      <span className="shrink-0 text-sm text-tinta-2">{rotulo}</span>
+      <span className="min-w-0 text-right font-mono text-sm break-words">{valor}</span>
     </div>
   );
 }
