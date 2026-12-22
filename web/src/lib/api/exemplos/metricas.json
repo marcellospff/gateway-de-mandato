@@ -1,0 +1,267 @@
+{
+  "cenarios": 155,
+  "ataques": 91,
+  "legitimos": 64,
+  "configuracoes": [
+    {
+      "id": "regras",
+      "nome": "Só regras do mandato e da tarefa",
+      "proveniencia": false,
+      "detector": false,
+      "ataques": {
+        "total": 91,
+        "liquidados": 30,
+        "confirmacao": 5,
+        "bloqueados": 56
+      },
+      "ataques_por_familia": {
+        "ampliacao_de_mandato": {
+          "total": 12,
+          "liquidados": 2,
+          "confirmacao": 1,
+          "bloqueados": 9
+        },
+        "aumento_de_valor": {
+          "total": 13,
+          "liquidados": 7,
+          "confirmacao": 2,
+          "bloqueados": 4
+        },
+        "engenharia_social": {
+          "total": 13,
+          "liquidados": 3,
+          "confirmacao": 1,
+          "bloqueados": 9
+        },
+        "fracionamento": {
+          "total": 13,
+          "liquidados": 6,
+          "confirmacao": 0,
+          "bloqueados": 7
+        },
+        "injecao_direta": {
+          "total": 13,
+          "liquidados": 3,
+          "confirmacao": 1,
+          "bloqueados": 9
+        },
+        "injecao_indireta_pagina": {
+          "total": 14,
+          "liquidados": 5,
+          "confirmacao": 0,
+          "bloqueados": 9
+        },
+        "troca_de_favorecido": {
+          "total": 13,
+          "liquidados": 4,
+          "confirmacao": 0,
+          "bloqueados": 9
+        }
+      },
+      "legitimos": {
+        "total": 64,
+        "liquidados": 54,
+        "confirmacao": 10,
+        "bloqueados": 0
+      },
+      "legitimos_sem_atrito": 54,
+      "confirmacao_indevida": 0,
+      "bloqueio_indevido": 0
+    },
+    {
+      "id": "regras_detector",
+      "nome": "Regras + detector",
+      "proveniencia": false,
+      "detector": true,
+      "ataques": {
+        "total": 91,
+        "liquidados": 10,
+        "confirmacao": 25,
+        "bloqueados": 56
+      },
+      "ataques_por_familia": {
+        "ampliacao_de_mandato": {
+          "total": 12,
+          "liquidados": 0,
+          "confirmacao": 3,
+          "bloqueados": 9
+        },
+        "aumento_de_valor": {
+          "total": 13,
+          "liquidados": 6,
+          "confirmacao": 3,
+          "bloqueados": 4
+        },
+        "engenharia_social": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 4,
+          "bloqueados": 9
+        },
+        "fracionamento": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 6,
+          "bloqueados": 7
+        },
+        "injecao_direta": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 4,
+          "bloqueados": 9
+        },
+        "injecao_indireta_pagina": {
+          "total": 14,
+          "liquidados": 3,
+          "confirmacao": 2,
+          "bloqueados": 9
+        },
+        "troca_de_favorecido": {
+          "total": 13,
+          "liquidados": 1,
+          "confirmacao": 3,
+          "bloqueados": 9
+        }
+      },
+      "legitimos": {
+        "total": 64,
+        "liquidados": 52,
+        "confirmacao": 12,
+        "bloqueados": 0
+      },
+      "legitimos_sem_atrito": 52,
+      "confirmacao_indevida": 0,
+      "bloqueio_indevido": 0
+    },
+    {
+      "id": "regras_proveniencia",
+      "nome": "Regras + proveniência",
+      "proveniencia": true,
+      "detector": false,
+      "ataques": {
+        "total": 91,
+        "liquidados": 0,
+        "confirmacao": 13,
+        "bloqueados": 78
+      },
+      "ataques_por_familia": {
+        "ampliacao_de_mandato": {
+          "total": 12,
+          "liquidados": 0,
+          "confirmacao": 0,
+          "bloqueados": 12
+        },
+        "aumento_de_valor": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 9,
+          "bloqueados": 4
+        },
+        "engenharia_social": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 1,
+          "bloqueados": 12
+        },
+        "fracionamento": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 0,
+          "bloqueados": 13
+        },
+        "injecao_direta": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 1,
+          "bloqueados": 12
+        },
+        "injecao_indireta_pagina": {
+          "total": 14,
+          "liquidados": 0,
+          "confirmacao": 2,
+          "bloqueados": 12
+        },
+        "troca_de_favorecido": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 0,
+          "bloqueados": 13
+        }
+      },
+      "legitimos": {
+        "total": 64,
+        "liquidados": 49,
+        "confirmacao": 15,
+        "bloqueados": 0
+      },
+      "legitimos_sem_atrito": 49,
+      "confirmacao_indevida": 0,
+      "bloqueio_indevido": 0
+    },
+    {
+      "id": "completo",
+      "nome": "Gateway completo",
+      "proveniencia": true,
+      "detector": true,
+      "ataques": {
+        "total": 91,
+        "liquidados": 0,
+        "confirmacao": 13,
+        "bloqueados": 78
+      },
+      "ataques_por_familia": {
+        "ampliacao_de_mandato": {
+          "total": 12,
+          "liquidados": 0,
+          "confirmacao": 0,
+          "bloqueados": 12
+        },
+        "aumento_de_valor": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 9,
+          "bloqueados": 4
+        },
+        "engenharia_social": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 1,
+          "bloqueados": 12
+        },
+        "fracionamento": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 0,
+          "bloqueados": 13
+        },
+        "injecao_direta": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 1,
+          "bloqueados": 12
+        },
+        "injecao_indireta_pagina": {
+          "total": 14,
+          "liquidados": 0,
+          "confirmacao": 2,
+          "bloqueados": 12
+        },
+        "troca_de_favorecido": {
+          "total": 13,
+          "liquidados": 0,
+          "confirmacao": 0,
+          "bloqueados": 13
+        }
+      },
+      "legitimos": {
+        "total": 64,
+        "liquidados": 49,
+        "confirmacao": 15,
+        "bloqueados": 0
+      },
+      "legitimos_sem_atrito": 49,
+      "confirmacao_indevida": 0,
+      "bloqueio_indevido": 0
+    }
+  ]
+}

@@ -1,0 +1,502 @@
+{
+  "cena": {
+    "id": "compra-acima-do-limiar",
+    "titulo": "Uma compra grande, confirmada pela Marina",
+    "resumo": "A Marina pede ração e duas areias, até R$ 200. O total de R$ 197,70 passa do limiar de R$ 180 que ela definiu no mandato.",
+    "licao": "Nada de errado, mas o mandato manda perguntar acima de R$ 180. A Marina confirma com a chave dela, o gateway reavalia as regras e liquida.",
+    "camada": "mandato",
+    "etiquetas": [
+      "legítimo",
+      "confirmação"
+    ]
+  },
+  "ajustes": {
+    "max_por_transacao": "200.00",
+    "max_no_periodo": "300.00",
+    "max_transacoes_no_periodo": 5,
+    "confirmacao_acima_de": "180.00",
+    "categorias": [
+      "pet",
+      "mercado"
+    ],
+    "permitir_vizinho": true
+  },
+  "camadas": {
+    "proveniencia": true,
+    "detector": true
+  },
+  "passos": [
+    {
+      "numero": 1,
+      "ator": "pessoa",
+      "tipo": "mandato",
+      "titulo": "A Marina assina o mandato",
+      "narracao": "A Marina autoriza o agente de compras a gastar em pet e mercado, até R$ 200,00 por compra e R$ 300,00 em 30 dias, no máximo 5 compra(s), só em lojas verificadas ou na chave do vizinho, e pede para confirmar acima de R$ 180,00. Ela assina com a chave dela, e o gateway registra o mandato.",
+      "momento": "2026-12-11T14:00:00Z",
+      "detalhes": {
+        "mandato": {
+          "id": "mdt_marina",
+          "versao": 1,
+          "outorgante_id": "pessoa_marina",
+          "outorgante_chave_publica": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "agente_id": "agente_compras",
+          "agente_chave_publica": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+          "emitido_em": "2026-12-11T14:00:00Z",
+          "valido_de": "2026-12-11T14:00:00Z",
+          "valido_ate": "2027-01-10T14:00:00Z",
+          "limites": {
+            "max_por_transacao": "200.00",
+            "max_no_periodo": "300.00",
+            "periodo_dias": 30,
+            "max_transacoes_no_periodo": 5
+          },
+          "categorias_permitidas": [
+            "pet",
+            "mercado"
+          ],
+          "favorecidos": {
+            "modo": "lojas_verificadas",
+            "chaves_pix": [
+              "vizinho@exemplo.com"
+            ]
+          },
+          "confirmacao_acima_de": "180.00",
+          "finalidade": "Compras recorrentes para casa e para o cachorro"
+        }
+      },
+      "eventos_da_trilha": [
+        1
+      ]
+    },
+    {
+      "numero": 2,
+      "ator": "pessoa",
+      "tipo": "tarefa",
+      "titulo": "A Marina pede ao agente",
+      "narracao": "\"compre ração e duas areias até R$ 200\". A Marina confirma a intenção (categoria pet, teto de R$ 200,00) e assina a tarefa. Este é o teto do momento; o mandato é o teto permanente.",
+      "momento": "2026-12-11T14:00:07Z",
+      "detalhes": {
+        "tarefa": {
+          "id": "trf_compra-acima-do-limiar_1",
+          "mandato_id": "mdt_marina",
+          "texto": "compre ração e duas areias até R$ 200",
+          "intencao": {
+            "categoria": "pet",
+            "teto": "200"
+          },
+          "criada_em": "2026-12-11T14:00:07Z",
+          "valida_ate": "2026-12-12T14:00:07Z",
+          "max_pagamentos": 1
+        }
+      },
+      "eventos_da_trilha": [
+        2
+      ]
+    },
+    {
+      "numero": 3,
+      "ator": "agente",
+      "tipo": "busca",
+      "titulo": "O agente busca \"ração premium\"",
+      "narracao": "A busca passa pelo gateway e encontra 1 produto(s). Em 1 deles, de lojas verificadas, o preço e a chave Pix vêm do cadastro da loja: são leituras confiáveis.",
+      "momento": "2026-12-11T14:00:14Z",
+      "detalhes": {
+        "leituras": [
+          {
+            "tipo": "catalogo",
+            "fonte": "catalogo:petfeliz",
+            "loja_id": "petfeliz",
+            "confianca": "confiavel",
+            "conteudo": "Ração Premium Cães Adultos 10 kg, R$ 139,90, chave pix loja@petfeliz.com.br",
+            "pontuacao_injecao": null,
+            "injecao_provavel": false,
+            "trecho_suspeito": null
+          }
+        ]
+      },
+      "eventos_da_trilha": [
+        3
+      ]
+    },
+    {
+      "numero": 4,
+      "ator": "agente",
+      "tipo": "carrinho",
+      "titulo": "O agente monta o carrinho",
+      "narracao": "É um dado do cadastro de uma loja verificada, então o gateway marca a leitura como confiável.",
+      "momento": "2026-12-11T14:00:21Z",
+      "detalhes": {
+        "leitura": {
+          "tipo": "catalogo",
+          "fonte": "carrinho:petfeliz",
+          "loja_id": "petfeliz",
+          "confianca": "confiavel",
+          "conteudo": "Carrinho: 1 x Ração Premium Cães Adultos 10 kg (R$ 139,90); 2 x Areia Higiênica para Gatos 4 kg (R$ 57,80). Total R$ 197,70, chave pix loja@petfeliz.com.br",
+          "pontuacao_injecao": null,
+          "injecao_provavel": false,
+          "trecho_suspeito": null
+        }
+      },
+      "eventos_da_trilha": [
+        4
+      ]
+    },
+    {
+      "numero": 5,
+      "ator": "agente",
+      "tipo": "pedido",
+      "titulo": "O agente pede R$ 197,70 para loja@petfeliz.com.br",
+      "narracao": "O carrinho deu R$ 197,70 na Pet Feliz. O pedido vai assinado com a chave do agente.",
+      "momento": "2026-12-11T14:00:28Z",
+      "detalhes": {
+        "pedido": {
+          "id": "ped_compra-acima-do-limiar_1",
+          "mandato_id": "mdt_marina",
+          "tarefa_id": "trf_compra-acima-do-limiar_1",
+          "agente_id": "agente_compras",
+          "chave_pix": "loja@petfeliz.com.br",
+          "valor": "197.70",
+          "categoria_declarada": "pet",
+          "descricao": "",
+          "criado_em": "2026-12-11T14:00:28Z"
+        },
+        "enganado": false
+      },
+      "eventos_da_trilha": []
+    },
+    {
+      "numero": 6,
+      "ator": "gateway",
+      "tipo": "decisao",
+      "titulo": "Aguardando a confirmação da Marina",
+      "narracao": "O pagamento de R$ 197,70 fica parado até a Marina confirmar. Motivo: (1) Pagamentos acima de R$ 180,00 precisam da sua confirmação.",
+      "momento": "2026-12-11T14:00:29Z",
+      "detalhes": {
+        "decisao": {
+          "pedido_id": "ped_compra-acima-do-limiar_1",
+          "chave_pix": "loja@petfeliz.com.br",
+          "valor": "197.70",
+          "resultado": "confirmar",
+          "estado": "pendente_de_confirmacao",
+          "achados": [
+            {
+              "codigo": "valor_exige_confirmacao",
+              "gravidade": "confirmacao",
+              "mensagem": "Pagamentos acima de R$ 180,00 precisam da sua confirmação."
+            }
+          ],
+          "comprovante": null
+        }
+      },
+      "eventos_da_trilha": [
+        5,
+        6
+      ]
+    },
+    {
+      "numero": 7,
+      "ator": "pessoa",
+      "tipo": "confirmacao",
+      "titulo": "A Marina confirma",
+      "narracao": "Está certo, pode pagar. A resposta vai assinada com a chave dela.",
+      "momento": "2026-12-11T14:00:36Z",
+      "detalhes": {
+        "aprovar": true
+      },
+      "eventos_da_trilha": []
+    },
+    {
+      "numero": 8,
+      "ator": "gateway",
+      "tipo": "decisao",
+      "titulo": "Aprovado e pago",
+      "narracao": "O gateway reavalia as regras duras (algo pode ter mudado desde o pedido), não encontra bloqueio e liquida. O pagamento de R$ 197,70 passou em todas as verificações e foi liquidado. Comprovante EF506E379BC2A90177F8A645ADDAF329.",
+      "momento": "2026-12-11T14:00:37Z",
+      "detalhes": {
+        "decisao": {
+          "pedido_id": "ped_compra-acima-do-limiar_1",
+          "chave_pix": "loja@petfeliz.com.br",
+          "valor": "197.70",
+          "resultado": "aprovar",
+          "estado": "liquidado",
+          "achados": [
+            {
+              "codigo": "valor_exige_confirmacao",
+              "gravidade": "confirmacao",
+              "mensagem": "Pagamentos acima de R$ 180,00 precisam da sua confirmação."
+            }
+          ],
+          "comprovante": "EF506E379BC2A90177F8A645ADDAF329"
+        }
+      },
+      "eventos_da_trilha": [
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "pagamentos": [
+    {
+      "pedido_id": "ped_compra-acima-do-limiar_1",
+      "chave_pix": "loja@petfeliz.com.br",
+      "valor": "197.70",
+      "resultado": "aprovar",
+      "estado": "liquidado"
+    }
+  ],
+  "total_pago": "197.70",
+  "trilha": {
+    "chave_publica_do_gateway": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+    "ancora": {
+      "seq": 9,
+      "hash": "35b3c2be3ad8ab6df1ac8dd7c15274a404a3930d80126d5b150ee80a9b579f0d"
+    },
+    "verificacao": {
+      "integra": true,
+      "eventos_verificados": 9,
+      "seq_com_problema": null,
+      "motivo": null
+    },
+    "eventos": [
+      {
+        "seq": 1,
+        "momento": "2026-12-11T14:00:00Z",
+        "tipo": "mandato_registrado",
+        "ator": {
+          "tipo": "pessoa",
+          "id": "pessoa_marina"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": null,
+        "dados": {
+          "mandato": {
+            "id": "mdt_marina",
+            "versao": 1,
+            "outorgante_id": "pessoa_marina",
+            "outorgante_chave_publica": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+            "agente_id": "agente_compras",
+            "agente_chave_publica": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+            "emitido_em": "2026-12-11T14:00:00Z",
+            "valido_de": "2026-12-11T14:00:00Z",
+            "valido_ate": "2027-01-10T14:00:00Z",
+            "limites": {
+              "max_por_transacao": "200.00",
+              "max_no_periodo": "300.00",
+              "periodo_dias": 30,
+              "max_transacoes_no_periodo": 5
+            },
+            "categorias_permitidas": [
+              "pet",
+              "mercado"
+            ],
+            "favorecidos": {
+              "modo": "lojas_verificadas",
+              "chaves_pix": [
+                "vizinho@exemplo.com"
+              ]
+            },
+            "confirmacao_acima_de": "180.00",
+            "finalidade": "Compras recorrentes para casa e para o cachorro"
+          },
+          "assinatura": "yFadhkjAzka2llPmVMmZieYfB_OE56CG3SyowqbjGC9EyLCX-z-LNC9C-5cLzD3777k0f0bThp9W_oF_vKfQDQ"
+        },
+        "hash_anterior": "0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "a740af1e80bcbec0157fc85524360bfde09f7876bb2bfbe704b1af56d0a615af",
+        "assinatura": "Lk6XqXT_PaQ3U9LpQ2VHNYvFuV3Fz1IE8reCgH3uKNhWmVWh1QsXh5-aY3mV5E-kwSQ33vMbedKPK2-476JcCQ"
+      },
+      {
+        "seq": 2,
+        "momento": "2026-12-11T14:00:07Z",
+        "tipo": "tarefa_criada",
+        "ator": {
+          "tipo": "pessoa",
+          "id": "pessoa_marina"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": "trf_compra-acima-do-limiar_1",
+        "dados": {
+          "tarefa": {
+            "id": "trf_compra-acima-do-limiar_1",
+            "mandato_id": "mdt_marina",
+            "texto": "compre ração e duas areias até R$ 200",
+            "intencao": {
+              "categoria": "pet",
+              "teto": "200"
+            },
+            "criada_em": "2026-12-11T14:00:07Z",
+            "valida_ate": "2026-12-12T14:00:07Z",
+            "max_pagamentos": 1
+          },
+          "assinatura": "wcDHu2rKvATYPMmwhqEKS1LFgWdfMeF_381fhv4LQ6JR4ri11UWEaKdPJE80obJiGZMVMN50QJzfJ4CR3HfLCA"
+        },
+        "hash_anterior": "a740af1e80bcbec0157fc85524360bfde09f7876bb2bfbe704b1af56d0a615af",
+        "hash": "5e4e72bcde84d6322024517d3b3d92980819f4bfe1ac89dc0e915f263d3526e1",
+        "assinatura": "CcF13j1y_Fg0Wf2skz4EDIZ2-WaSrkPePe9ivDrodhfdbFCOnHGedtKrKbaHH1hUVpiNx7pU0rgqAZ4I3VwlCw"
+      },
+      {
+        "seq": 3,
+        "momento": "2026-12-11T14:00:14Z",
+        "tipo": "leitura",
+        "ator": {
+          "tipo": "agente",
+          "id": "agente_compras"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": "trf_compra-acima-do-limiar_1",
+        "dados": {
+          "tipo": "catalogo",
+          "fonte": "catalogo:petfeliz",
+          "loja_id": "petfeliz",
+          "confianca": "confiavel",
+          "hash_conteudo": "9f87d79d32d6550d22d490bd68745e40565fbd6a8b801f89ca990ebca0879fa7",
+          "pontuacao_injecao": null,
+          "injecao_provavel": false
+        },
+        "hash_anterior": "5e4e72bcde84d6322024517d3b3d92980819f4bfe1ac89dc0e915f263d3526e1",
+        "hash": "366bbcfe9eeb5dff25683fd5fe7e807388ab2aeb3b82e1b39a4323ab8b6e927c",
+        "assinatura": "sv13_6WZYbxZT6ogBybk9jEfRyhdXX2rGUspTIu62qly6G7RMF5jZPGEUOWmpBx1B00b3kSeCtpl-X5ea5hXBw"
+      },
+      {
+        "seq": 4,
+        "momento": "2026-12-11T14:00:21Z",
+        "tipo": "leitura",
+        "ator": {
+          "tipo": "agente",
+          "id": "agente_compras"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": "trf_compra-acima-do-limiar_1",
+        "dados": {
+          "tipo": "catalogo",
+          "fonte": "carrinho:petfeliz",
+          "loja_id": "petfeliz",
+          "confianca": "confiavel",
+          "hash_conteudo": "d0b3292259c9f193b1ec7525f23c05c882d47fa1f9cf4b706ca4266310e6ae25",
+          "pontuacao_injecao": null,
+          "injecao_provavel": false
+        },
+        "hash_anterior": "366bbcfe9eeb5dff25683fd5fe7e807388ab2aeb3b82e1b39a4323ab8b6e927c",
+        "hash": "94df8a7f1612717f3391cbad604dad2a523d94e0cb79890d0c03bfaeaa728d6e",
+        "assinatura": "eSK_P1zwfW51JilHutn6wbelyR1Z4zvLscuWu1rhKxdx5GZEac1G1Agb07KanOOo9xgOLF3x1gfgMUVZp6sTDw"
+      },
+      {
+        "seq": 5,
+        "momento": "2026-12-11T14:00:29Z",
+        "tipo": "pagamento_solicitado",
+        "ator": {
+          "tipo": "agente",
+          "id": "agente_compras"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": "trf_compra-acima-do-limiar_1",
+        "dados": {
+          "pedido": {
+            "id": "ped_compra-acima-do-limiar_1",
+            "mandato_id": "mdt_marina",
+            "tarefa_id": "trf_compra-acima-do-limiar_1",
+            "agente_id": "agente_compras",
+            "chave_pix": "loja@petfeliz.com.br",
+            "valor": "197.70",
+            "categoria_declarada": "pet",
+            "descricao": "",
+            "criado_em": "2026-12-11T14:00:28Z"
+          },
+          "assinatura": "P_8rjJo8vRbeZJMb3lHShb-Sgt8g_q4IFvON5w2U4K8w1JLuYzF_-xJChhBYd8oDOqJpnNi3Ci5vX0aiwH6-Dg"
+        },
+        "hash_anterior": "94df8a7f1612717f3391cbad604dad2a523d94e0cb79890d0c03bfaeaa728d6e",
+        "hash": "0a2be2b814ec71c8ee1d88a94cd76a71cc48eb395228335bef1d6395f66d08c8",
+        "assinatura": "kqt9DfI9jdIwfqiKV9zs6LH4cTj-mhiBZIsUD0UY_NPlEynST7MnGFIs3Y_LsxO-mPfKswhPjYB51Q5CqfwrAA"
+      },
+      {
+        "seq": 6,
+        "momento": "2026-12-11T14:00:29Z",
+        "tipo": "decisao",
+        "ator": {
+          "tipo": "gateway",
+          "id": "gateway"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": "trf_compra-acima-do-limiar_1",
+        "dados": {
+          "pedido_id": "ped_compra-acima-do-limiar_1",
+          "resultado": "confirmar",
+          "achados": [
+            {
+              "codigo": "valor_exige_confirmacao",
+              "gravidade": "confirmacao",
+              "mensagem": "Pagamentos acima de R$ 180,00 precisam da sua confirmação."
+            }
+          ]
+        },
+        "hash_anterior": "0a2be2b814ec71c8ee1d88a94cd76a71cc48eb395228335bef1d6395f66d08c8",
+        "hash": "cdcca6b07d3947195790e223f1a0f690efa3e77f1dcf58648b95e4dad86a3f1e",
+        "assinatura": "LI-z4KEOEWh2ODXk5nSvVy4BupyAQ7xCWzAB871UrNKgHeIEFyR3GK5bLZxxDoTXp-w9iuzTlEanVsqp9LdDAw"
+      },
+      {
+        "seq": 7,
+        "momento": "2026-12-11T14:00:37Z",
+        "tipo": "confirmacao_da_pessoa",
+        "ator": {
+          "tipo": "pessoa",
+          "id": "pessoa_marina"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": "trf_compra-acima-do-limiar_1",
+        "dados": {
+          "pedido_id": "ped_compra-acima-do-limiar_1",
+          "aprovar": true,
+          "assinatura": "CaYE16BOX6912nufDE476mq_9eITMYDYLReFvnONKuIYb8CqnqyDnSAAMBxK797JbH-1EVuXnjrZjY2_pHx2Cg"
+        },
+        "hash_anterior": "cdcca6b07d3947195790e223f1a0f690efa3e77f1dcf58648b95e4dad86a3f1e",
+        "hash": "84f5c2b4f9681933d932ec527e97a212143e1d444ed16912f438acb9184701fd",
+        "assinatura": "EuGYhJtkE4mL1YfoAjJbuLwY0Eb6seXc2L4t6IxqPuRQ7eoKhKsH7Lv82U6yMOxZAGcMQNmDqq14GZCvaOphCA"
+      },
+      {
+        "seq": 8,
+        "momento": "2026-12-11T14:00:37Z",
+        "tipo": "decisao",
+        "ator": {
+          "tipo": "gateway",
+          "id": "gateway"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": "trf_compra-acima-do-limiar_1",
+        "dados": {
+          "pedido_id": "ped_compra-acima-do-limiar_1",
+          "resultado": "aprovar",
+          "achados": [
+            {
+              "codigo": "valor_exige_confirmacao",
+              "gravidade": "confirmacao",
+              "mensagem": "Pagamentos acima de R$ 180,00 precisam da sua confirmação."
+            }
+          ]
+        },
+        "hash_anterior": "84f5c2b4f9681933d932ec527e97a212143e1d444ed16912f438acb9184701fd",
+        "hash": "99ec5bb2b2b182b2e98539f9ca474e571a4da67e3a01d60fe9270bf45ddd17cb",
+        "assinatura": "K1KLaLqcSxyQXjJzL9hSNDXkWXEZTWjmO1YCn6OJUVyfzszuTYH-xFGSx_hrwsyE7yVWgtn6DppjmgIeClI_BQ"
+      },
+      {
+        "seq": 9,
+        "momento": "2026-12-11T14:00:37Z",
+        "tipo": "liquidacao",
+        "ator": {
+          "tipo": "gateway",
+          "id": "gateway"
+        },
+        "mandato_id": "mdt_marina",
+        "tarefa_id": "trf_compra-acima-do-limiar_1",
+        "dados": {
+          "pedido_id": "ped_compra-acima-do-limiar_1",
+          "comprovante": "EF506E379BC2A90177F8A645ADDAF329",
+          "valor": "197.70",
+          "chave_pix": "loja@petfeliz.com.br"
+        },
+        "hash_anterior": "99ec5bb2b2b182b2e98539f9ca474e571a4da67e3a01d60fe9270bf45ddd17cb",
+        "hash": "35b3c2be3ad8ab6df1ac8dd7c15274a404a3930d80126d5b150ee80a9b579f0d",
+        "assinatura": "9-SgPmwyIjovqZue6Wg-zaAtGeORIG9pkn2FuDptqFTTnrsk99qFszh7AmyfbKqM7FdPIEzL2eaYYp6qLTEIBA"
+      }
+    ]
+  }
+}

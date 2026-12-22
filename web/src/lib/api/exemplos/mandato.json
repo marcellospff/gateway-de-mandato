@@ -1,0 +1,11 @@
+{
+  "max_por_transacao": "200.00",
+  "max_no_periodo": "300.00",
+  "max_transacoes_no_periodo": 5,
+  "confirmacao_acima_de": "180.00",
+  "categorias": [
+    "pet",
+    "mercado"
+  ],
+  "permitir_vizinho": true
+}
