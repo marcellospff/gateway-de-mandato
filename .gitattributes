@@ -7,3 +7,8 @@ web/**/*.ts text eol=lf
 web/package.json text eol=lf
 web/package-lock.json text eol=lf
 web/tsconfig.json text eol=lf
+
+# Fixtures e exemplos de web/ são comparados byte a byte com o que os geradores em
+# Python gravam (sempre em LF). Sem esta regra, o checkout no Windows os troca para CRLF.
+web/src/lib/trilha/fixtures/*.json text eol=lf
+web/src/lib/api/exemplos/*.json text eol=lf
