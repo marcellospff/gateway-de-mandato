@@ -30,6 +30,29 @@ Para subir a API localmente e explorar a documentação interativa em `http://lo
 uv run uvicorn gateway_mandato.api:app --reload
 ```
 
+### Site da demo
+
+O site fica em `web/` (Next.js) e conversa só com a API pública da demo, que é somente leitura e não guarda estado. Em dois terminais:
+
+```bash
+uv run uvicorn servidor.main:app --port 8000
+```
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+O site abre em `http://localhost:3000` e, em desenvolvimento, repassa `/api` para a porta 8000. Em produção, site e API ficam no mesmo domínio da Vercel (veja `vercel.json`). As proteções do site e da API estão em [docs/seguranca.md](docs/seguranca.md).
+
+Se a API mudar de formato, regenere os exemplos que o site usa nos testes de contrato:
+
+```bash
+uv run python scripts/gerar_exemplos_api.py
+cd web && npm test
+```
+
 Veja o [documento de design](docs/design.md) para a arquitetura completa.
 
 ## Licença

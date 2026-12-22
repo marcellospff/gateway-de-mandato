@@ -52,11 +52,17 @@ As rotas que gravam no gateway (`/pessoas`, `/mandatos`, `/tarefas`, `/pedidos`,
 **11. Dependências travadas.** `uv.lock` e `package-lock.json` fixam versões exatas; o CI instala com `--locked` / `npm ci`.
 - *Não cobre:* uma falha descoberta depois numa versão travada. O Dependabot avisa quando houver atualização de segurança.
 
+**12. Política de conteúdo do site (CSP) com nonce.** A cada página, o site sorteia um número (nonce) e só roda scripts que o carregam; tudo vem do próprio domínio (`default-src 'self'`), as fontes são servidas pelo site (sem Google Fonts nem CDN de terceiros) e o site só conversa com a própria origem (`connect-src 'self'`). Também saem `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Cross-Origin-Opener-Policy` e `Permissions-Policy` sem câmera, microfone ou localização.
+- *Protege:* um texto que chegasse à página como HTML não executaria script, e o site não pode ser embutido em outro para enganar cliques.
+- *Não cobre:* atributos `style="..."` são permitidos, porque as animações os usam; eles não executam código. O nonce obriga as páginas a serem geradas a cada visita, um custo pequeno aceito em troca.
+
+**13. O site confere o que recebe.** Toda resposta da API passa por esquemas (zod) antes de ir para a tela; formato inesperado vira mensagem de erro, não tela quebrada. O cliente só chama `/api` na mesma origem, sem cookies, e com tempo máximo de 15 s. Exemplos reais da API ficam no repositório e um teste quebra se a API e o site saírem de sincronia.
+
 ## O que não é protegido (e por quê)
 
 - **Ninguém faz login.** Não há conta, então não há senha para roubar; também não há como limitar por pessoa, só por IP.
 - **A demo não é o produto.** Ela roda um mundo simulado. Nenhum dinheiro, nenhuma chave Pix real e nenhum dado pessoal real passam por ela.
-- **O site em si** (HTML, JavaScript, imagens) é gerado no build a partir do repositório. Só quem tem permissão de escrita no GitHub muda o que é publicado.
+- **O site em si** (HTML, JavaScript, imagens) sai do código do repositório; as páginas são montadas a cada visita só por causa do nonce, sem dado de visitante. Só quem tem permissão de escrita no GitHub muda o que é publicado.
 
 ## Configuração na Vercel (feita no painel, fora do código)
 
