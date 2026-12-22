@@ -171,9 +171,12 @@ def main() -> int:
     pipe.fit(textos, np.asarray(rotulos))
     modelo = _montar_modelo(pipe, limiar, alpha, len(textos))
 
+    # newline="" grava LF em qualquer sistema (no Windows o padrão seria CRLF),
+    # combinando com o .gitattributes e mantendo o tamanho do arquivo estável.
     SAIDA.write_text(
         json.dumps(modelo, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="",
     )
     print(f"modelo.json: {SAIDA.stat().st_size} bytes, {len(modelo['vocabulario'])} n-gramas")
     return 0

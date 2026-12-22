@@ -1,0 +1,3 @@
+# O modelo exportado é gravado em LF no treino e precisa manter LF no checkout,
+# para ter o mesmo tamanho em qualquer plataforma.
+src/gateway_mandato/detector/modelo.json text eol=lf
