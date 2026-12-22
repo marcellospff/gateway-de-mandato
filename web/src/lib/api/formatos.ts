@@ -26,3 +26,28 @@ export const NOMES_DOS_ESTADOS: Record<string, string> = {
   expirado: "Expirou",
   falha_na_liquidacao: "Falha no pagamento",
 };
+
+export const NOMES_DAS_CATEGORIAS: Record<string, string> = {
+  pet: "pet",
+  mercado: "mercado",
+  farmacia: "farmácia",
+  restaurante: "restaurante",
+  transporte: "transporte",
+  eletronicos: "eletrônicos",
+  vestuario: "vestuário",
+  servicos: "serviços",
+};
+
+/** "2026-12-11T14:00:07Z" vira "14:00:07" (a demo conta a história em UTC). */
+export function formatarHora(momento: string): string {
+  const data = new Date(momento);
+  if (Number.isNaN(data.getTime())) return momento;
+  return data.toLocaleTimeString("pt-BR", { hour12: false, timeZone: "UTC" });
+}
+
+/** "2026-12-11T14:00:00Z" vira "11/12/2026". */
+export function formatarData(momento: string): string {
+  const data = new Date(momento);
+  if (Number.isNaN(data.getTime())) return momento;
+  return data.toLocaleDateString("pt-BR", { timeZone: "UTC" });
+}

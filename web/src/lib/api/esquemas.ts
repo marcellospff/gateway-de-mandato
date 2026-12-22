@@ -97,6 +97,44 @@ export const Decisao = z.object({
   comprovante: z.string().nullable().optional(),
 });
 
+/** O recorte do mandato que o passo "mandato" traz para a tela resumir. */
+export const ResumoDoMandato = z.object({
+  id: z.string(),
+  finalidade: z.string(),
+  valido_de: z.string(),
+  valido_ate: z.string(),
+  limites: z.object({
+    max_por_transacao: Reais,
+    max_no_periodo: Reais,
+    periodo_dias: z.number().int(),
+    max_transacoes_no_periodo: z.number().int().nullable(),
+  }),
+  categorias_permitidas: z.array(Categoria),
+  favorecidos: z.object({
+    modo: z.enum(["lista", "lojas_verificadas"]),
+    chaves_pix: z.array(z.string()),
+  }),
+  confirmacao_acima_de: Reais.nullable(),
+});
+
+/** O recorte da tarefa que o passo "tarefa" traz. */
+export const ResumoDaTarefa = z.object({
+  id: z.string(),
+  texto: z.string(),
+  intencao: z.object({ categoria: Categoria, teto: Reais }),
+  max_pagamentos: z.number().int(),
+  valida_ate: z.string(),
+});
+
+/** O pedido que o agente assina no passo "pedido". */
+export const ResumoDoPedido = z.object({
+  id: z.string(),
+  chave_pix: z.string(),
+  valor: Reais,
+  categoria_declarada: Categoria,
+  descricao: z.string(),
+});
+
 /** Os detalhes de cada passo dependem do tipo; os campos conhecidos são validados e o
  * resto passa adiante sem uso. */
 export const Detalhes = z
@@ -106,6 +144,9 @@ export const Detalhes = z
     decisao: Decisao.optional(),
     enganado: z.boolean().optional(),
     aprovar: z.boolean().optional(),
+    mandato: ResumoDoMandato.optional(),
+    tarefa: ResumoDaTarefa.optional(),
+    pedido: ResumoDoPedido.optional(),
   })
   .loose();
 
@@ -199,6 +240,12 @@ export type TCamadas = z.infer<typeof Camadas>;
 export type TPasso = z.infer<typeof Passo>;
 export type TLeitura = z.infer<typeof Leitura>;
 export type TDecisao = z.infer<typeof Decisao>;
+export type TAchado = z.infer<typeof Achado>;
+export type TResumoDoMandato = z.infer<typeof ResumoDoMandato>;
+export type TResumoDaTarefa = z.infer<typeof ResumoDaTarefa>;
+export type TResumoDoPedido = z.infer<typeof ResumoDoPedido>;
+export type TPagamento = z.infer<typeof Pagamento>;
+export type TAtor = z.infer<typeof Ator>;
 export type TRespostaDaCena = z.infer<typeof RespostaDaCena>;
 export type TMetricasDaSuite = z.infer<typeof MetricasDaSuite>;
 export type TEstadoPedido = z.infer<typeof EstadoPedido>;
