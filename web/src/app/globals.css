@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/* Identidade "Extrato editorial": papel claro, tinta quase preta, um só acento
+   (vermelhão) e cores de decisão que diferem também na claridade, não só no tom. */
+@theme {
+  --color-papel: #f4f1ea;
+  --color-recibo: #fffdf8;
+  --color-tinta: #1a1915;
+  --color-tinta-2: #3b3a36;
+  --color-tinta-3: #5c5a52;
+  --color-linha: #c9c3b5;
+  --color-linha-forte: #8c8676;
+  --color-vermelhao: #c2410c;
+
+  --color-aprovado: #1f6f43;
+  --color-aprovado-fundo: #e6f2ea;
+  --color-confirmacao: #845400;
+  --color-confirmacao-fundo: #f8eed9;
+  --color-bloqueado: #b3260b;
+  --color-bloqueado-fundo: #fbe7df;
+
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --shadow-recibo: 6px 6px 0 var(--color-tinta);
+}
+
+@layer base {
+  html {
+    background: var(--color-papel);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+  ::selection {
+    background: var(--color-vermelhao);
+    color: var(--color-recibo);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-vermelhao);
+    outline-offset: 3px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
