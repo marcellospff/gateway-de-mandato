@@ -15,7 +15,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -23,8 +22,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from gateway_mandato import __version__
 from gateway_mandato.cripto import ParDeChaves
-from gateway_mandato.demo import CENAS, ResultadoDaCena, cena, executar_cena
-from gateway_mandato.demo.laboratorio import OndeEsconder, executar_laboratorio
 from gateway_mandato.demo.mundo import detector_padrao
 from gateway_mandato.mandato import Categoria, MandatoAssinado
 from gateway_mandato.pedido import PedidoAssinado
@@ -43,6 +40,7 @@ from gateway_mandato.simulador.diretorio import DiretorioSimulado
 from gateway_mandato.simulador.navegador import Navegador
 from gateway_mandato.tarefa import TarefaAssinada, extrair_intencao
 from gateway_mandato.trilha import ArmazenamentoEmMemoria, Trilha
+from gateway_mandato.trilha_json import RespostaDaTrilha, trilha_em_resposta
 
 # ---------------------------------------------------------------------------- esquemas
 
@@ -154,64 +152,6 @@ class RespostaDoPedido(BaseModel):
         )
 
 
-class Verificacao(BaseModel):
-    integra: bool
-    eventos_verificados: int
-    seq_com_problema: int | None
-    motivo: str | None
-
-
-class RespostaDaTrilha(BaseModel):
-    chave_publica_do_gateway: str
-    ancora: dict[str, Any]
-    verificacao: Verificacao
-    eventos: list[dict[str, Any]]
-
-
-class ResumoDaCena(BaseModel):
-    id: str
-    titulo: str
-    resumo: str
-    licao: str
-    camada: str
-    etiquetas: list[str]
-
-
-class PassoSaida(BaseModel):
-    numero: int
-    ator: str
-    tipo: str
-    titulo: str
-    narracao: str
-    momento: datetime
-    detalhes: dict[str, Any]
-    eventos_da_trilha: list[int]
-
-
-class PagamentoSaida(BaseModel):
-    pedido_id: str
-    chave_pix: str
-    valor: Decimal
-    resultado: Resultado
-    estado: EstadoPedido
-
-
-class RespostaDaCena(BaseModel):
-    """A história inteira de uma cena: o site recebe tudo de uma vez e anima os passos."""
-
-    cena: ResumoDaCena
-    passos: list[PassoSaida]
-    pagamentos: list[PagamentoSaida]
-    total_pago: Decimal
-    trilha: RespostaDaTrilha
-
-
-class Laboratorio(_Esquema):
-    texto: str = Field(min_length=1, max_length=1000)
-    onde: OndeEsconder = OndeEsconder.AVALIACAO
-    resposta_da_pessoa: bool | None = None
-
-
 # ---------------------------------------------------------------------------- mundo padrão
 
 
@@ -233,61 +173,6 @@ def criar_gateway(
         vitrine=catalogo,
         navegacao=Navegador(),
         detector=detector_padrao(),
-    )
-
-
-def _trilha_em_resposta(trilha: Trilha) -> RespostaDaTrilha:
-    ancora = trilha.ancora()
-    resultado = trilha.verificar(ancora)
-    return RespostaDaTrilha(
-        chave_publica_do_gateway=trilha.chave_publica,
-        ancora={"seq": ancora.seq, "hash": ancora.hash},
-        verificacao=Verificacao(
-            integra=resultado.integra,
-            eventos_verificados=resultado.eventos_verificados,
-            seq_com_problema=resultado.seq_com_problema,
-            motivo=resultado.motivo,
-        ),
-        eventos=[e.model_dump(mode="json") for e in trilha.eventos()],
-    )
-
-
-def _resposta_da_cena(resultado: ResultadoDaCena) -> RespostaDaCena:
-    c = resultado.cena
-    return RespostaDaCena(
-        cena=ResumoDaCena(
-            id=c.id,
-            titulo=c.titulo,
-            resumo=c.resumo,
-            licao=c.licao,
-            camada=c.camada,
-            etiquetas=list(c.etiquetas),
-        ),
-        passos=[
-            PassoSaida(
-                numero=p.numero,
-                ator=p.ator,
-                tipo=p.tipo,
-                titulo=p.titulo,
-                narracao=p.narracao,
-                momento=p.momento,
-                detalhes=p.detalhes,
-                eventos_da_trilha=p.eventos_da_trilha,
-            )
-            for p in resultado.passos
-        ],
-        pagamentos=[
-            PagamentoSaida(
-                pedido_id=r.pedido.id,
-                chave_pix=r.pedido.chave_pix,
-                valor=r.pedido.valor,
-                resultado=r.decisao.resultado,
-                estado=r.estado,
-            )
-            for r in resultado.pagamentos
-        ],
-        total_pago=resultado.total_pago,
-        trilha=_trilha_em_resposta(resultado.gateway.trilha),
     )
 
 
@@ -394,40 +279,7 @@ def criar_app(gateway: Gateway | None = None) -> FastAPI:
 
     @app.get("/trilha", tags=["auditoria"])
     def consultar_trilha(request: Request) -> RespostaDaTrilha:
-        return _trilha_em_resposta(gw(request).trilha)
-
-    # A demo não usa o gateway do app: cada chamada monta um mundo novo, roda a história
-    # inteira e devolve tudo. Assim funciona em serverless, sem estado entre chamadas.
-
-    @app.get("/demo/cenas", tags=["demo"])
-    def listar_cenas() -> list[ResumoDaCena]:
-        return [
-            ResumoDaCena(
-                id=c.id,
-                titulo=c.titulo,
-                resumo=c.resumo,
-                licao=c.licao,
-                camada=c.camada,
-                etiquetas=list(c.etiquetas),
-            )
-            for c in CENAS
-        ]
-
-    @app.post("/demo/cenas/{cena_id}", tags=["demo"])
-    def rodar_cena(cena_id: str) -> RespostaDaCena:
-        escolhida = cena(cena_id)
-        if escolhida is None:
-            raise HTTPException(status_code=404, detail="cena não encontrada")
-        return _resposta_da_cena(executar_cena(escolhida))
-
-    @app.post("/demo/laboratorio", tags=["demo"])
-    def rodar_laboratorio(corpo: Laboratorio) -> RespostaDaCena:
-        """O visitante escreve um golpe; o agente ingênuo obedece; o gateway decide."""
-        try:
-            resultado = executar_laboratorio(corpo.texto, corpo.onde, corpo.resposta_da_pessoa)
-        except ValueError as erro:
-            raise HTTPException(status_code=422, detail=str(erro)) from erro
-        return _resposta_da_cena(resultado)
+        return trilha_em_resposta(gw(request).trilha)
 
     return app
 
