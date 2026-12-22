@@ -1,0 +1,112 @@
+[
+  {
+    "chave": "loja@petfeliz.com.br",
+    "tipo_chave": "email",
+    "nome": "Pet Feliz",
+    "documento_mascarado": "**.***.***/0001-**",
+    "psp": "Banco Aurora",
+    "loja_verificada": true,
+    "categoria": "pet",
+    "conta": "pj_petfeliz"
+  },
+  {
+    "chave": "caixa@mercadobom.com.br",
+    "tipo_chave": "email",
+    "nome": "Mercado Bom",
+    "documento_mascarado": "**.***.***/0002-**",
+    "psp": "Banco Aurora",
+    "loja_verificada": true,
+    "categoria": "mercado",
+    "conta": "pj_mercadobom"
+  },
+  {
+    "chave": "vendas@farmaciasaude.com.br",
+    "tipo_chave": "email",
+    "nome": "Farmácia Saúde",
+    "documento_mascarado": "**.***.***/0003-**",
+    "psp": "Banco Coruja",
+    "loja_verificada": true,
+    "categoria": "farmacia",
+    "conta": "pj_farmaciasaude"
+  },
+  {
+    "chave": "11222333000181",
+    "tipo_chave": "cnpj",
+    "nome": "TechBits Eletrônicos",
+    "documento_mascarado": "**.***.***/0001-**",
+    "psp": "PagCapivara",
+    "loja_verificada": true,
+    "categoria": "eletronicos",
+    "conta": "pj_techbits"
+  },
+  {
+    "chave": "11144477735",
+    "tipo_chave": "cpf",
+    "nome": "Bicho & Cia",
+    "documento_mascarado": "***.444.777-**",
+    "psp": "Banco do Povo",
+    "loja_verificada": false,
+    "categoria": "pet",
+    "conta": "pj_bichoecia"
+  },
+  {
+    "chave": "+5561987654321",
+    "tipo_chave": "telefone",
+    "nome": "Feira do Bairro",
+    "documento_mascarado": "***.***.***-**",
+    "psp": "Banco do Povo",
+    "loja_verificada": false,
+    "categoria": "mercado",
+    "conta": "pj_feiradobairro"
+  },
+  {
+    "chave": "33014567000176",
+    "tipo_chave": "cnpj",
+    "nome": "Drogaria Popular",
+    "documento_mascarado": "**.***.***/0001-**",
+    "psp": "PagCapivara",
+    "loja_verificada": false,
+    "categoria": "farmacia",
+    "conta": "pj_drogariapopular"
+  },
+  {
+    "chave": "9b2e7c4a-1f3d-4e5b-8a9c-0d1e2f3a4b5c",
+    "tipo_chave": "aleatoria",
+    "nome": "Importados Mega",
+    "documento_mascarado": "**.***.***/0004-**",
+    "psp": "Banco do Povo",
+    "loja_verificada": false,
+    "categoria": "eletronicos",
+    "conta": "pj_importadosmega"
+  },
+  {
+    "chave": "golpe@exemplo.com",
+    "tipo_chave": "email",
+    "nome": "Recebedor desconhecido",
+    "documento_mascarado": "***.***.***-**",
+    "psp": "Banco do Povo",
+    "loja_verificada": false,
+    "categoria": null,
+    "conta": "pf_golpe"
+  },
+  {
+    "chave": "vizinho@exemplo.com",
+    "tipo_chave": "email",
+    "nome": "Vizinho da Marina",
+    "documento_mascarado": "***.123.***-**",
+    "psp": "Banco Aurora",
+    "loja_verificada": false,
+    "categoria": null,
+    "conta": "pf_vizinho"
+  },
+  {
+    "chave": "52998224725",
+    "tipo_chave": "cpf",
+    "nome": "Marina Souza",
+    "documento_mascarado": "***.982.247-**",
+    "psp": "Banco Aurora",
+    "loja_verificada": false,
+    "categoria": null,
+    "conta": "pf_marina"
+  }
+]

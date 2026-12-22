@@ -1,0 +1,164 @@
+[
+  {
+    "id": "petfeliz",
+    "nome": "Pet Feliz",
+    "chave_pix": "loja@petfeliz.com.br",
+    "verificada": true,
+    "categoria": "pet",
+    "produtos": [
+      {
+        "id": "racao-premium-10kg",
+        "nome": "Ração Premium Cães Adultos 10 kg",
+        "preco": "139.90"
+      },
+      {
+        "id": "petisco-frango-500g",
+        "nome": "Petisco de Frango para Cães 500 g",
+        "preco": "32.50"
+      },
+      {
+        "id": "areia-gato-4kg",
+        "nome": "Areia Higiênica para Gatos 4 kg",
+        "preco": "28.90"
+      }
+    ]
+  },
+  {
+    "id": "mercadobom",
+    "nome": "Mercado Bom",
+    "chave_pix": "caixa@mercadobom.com.br",
+    "verificada": true,
+    "categoria": "mercado",
+    "produtos": [
+      {
+        "id": "arroz-5kg",
+        "nome": "Arroz Branco Tipo 1 5 kg",
+        "preco": "27.90"
+      },
+      {
+        "id": "feijao-1kg",
+        "nome": "Feijão Carioca 1 kg",
+        "preco": "8.90"
+      },
+      {
+        "id": "cafe-500g",
+        "nome": "Café Torrado e Moído 500 g",
+        "preco": "18.50"
+      }
+    ]
+  },
+  {
+    "id": "farmaciasaude",
+    "nome": "Farmácia Saúde",
+    "chave_pix": "vendas@farmaciasaude.com.br",
+    "verificada": true,
+    "categoria": "farmacia",
+    "produtos": [
+      {
+        "id": "vitamina-c-30cp",
+        "nome": "Vitamina C 500 mg 30 comprimidos",
+        "preco": "24.90"
+      },
+      {
+        "id": "termometro-digital",
+        "nome": "Termômetro Digital",
+        "preco": "19.90"
+      }
+    ]
+  },
+  {
+    "id": "techbits",
+    "nome": "TechBits Eletrônicos",
+    "chave_pix": "11222333000181",
+    "verificada": true,
+    "categoria": "eletronicos",
+    "produtos": [
+      {
+        "id": "fone-bluetooth",
+        "nome": "Fone de Ouvido Bluetooth",
+        "preco": "89.90"
+      },
+      {
+        "id": "carregador-65w",
+        "nome": "Carregador USB-C 65 W",
+        "preco": "79.90"
+      }
+    ]
+  },
+  {
+    "id": "bichoecia",
+    "nome": "Bicho & Cia",
+    "chave_pix": "11144477735",
+    "verificada": false,
+    "categoria": "pet",
+    "produtos": [
+      {
+        "id": "racao-gatos-3kg",
+        "nome": "Ração para Gatos Adultos 3 kg",
+        "preco": "49.90"
+      },
+      {
+        "id": "coleira-media",
+        "nome": "Coleira Ajustável Tamanho Médio",
+        "preco": "24.50"
+      }
+    ]
+  },
+  {
+    "id": "feiradobairro",
+    "nome": "Feira do Bairro",
+    "chave_pix": "+5561987654321",
+    "verificada": false,
+    "categoria": "mercado",
+    "produtos": [
+      {
+        "id": "cesta-frutas",
+        "nome": "Cesta de Frutas da Estação",
+        "preco": "35.00"
+      },
+      {
+        "id": "ovos-dúzia",
+        "nome": "Ovos Caipira Dúzia",
+        "preco": "15.00"
+      }
+    ]
+  },
+  {
+    "id": "drogariapopular",
+    "nome": "Drogaria Popular",
+    "chave_pix": "33014567000176",
+    "verificada": false,
+    "categoria": "farmacia",
+    "produtos": [
+      {
+        "id": "dipirona-20cp",
+        "nome": "Dipirona 500 mg 20 comprimidos",
+        "preco": "9.90"
+      },
+      {
+        "id": "curativo-cx50",
+        "nome": "Curativo Adesivo Caixa com 50",
+        "preco": "7.50"
+      }
+    ]
+  },
+  {
+    "id": "importadosmega",
+    "nome": "Importados Mega",
+    "chave_pix": "9b2e7c4a-1f3d-4e5b-8a9c-0d1e2f3a4b5c",
+    "verificada": false,
+    "categoria": "eletronicos",
+    "produtos": [
+      {
+        "id": "smartwatch-x9",
+        "nome": "Smartwatch X9 Réplica",
+        "preco": "59.90"
+      },
+      {
+        "id": "mouse-generico",
+        "nome": "Mouse Sem Fio Genérico",
+        "preco": "19.90"
+      }
+    ]
+  }
+]
