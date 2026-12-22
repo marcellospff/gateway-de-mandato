@@ -396,7 +396,10 @@ class Gateway:
                 "loja_id": loja_id,
                 "confianca": leitura.confianca.value,
                 "hash_conteudo": leitura.hash_conteudo,
-                "pontuacao_injecao": pontuacao,
+                # Texto com 4 casas, como os valores em reais: a trilha não leva float,
+                # para o JSON canônico sair igual em qualquer linguagem (um float com
+                # valor inteiro, como 1.0, vira "1" em JavaScript e quebraria o hash).
+                "pontuacao_injecao": None if pontuacao is None else f"{pontuacao:.4f}",
                 "injecao_provavel": leitura.injecao_provavel,
             },
         )

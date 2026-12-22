@@ -63,7 +63,27 @@ def test_pagina_envenenada_e_marcada_e_vai_para_a_trilha(mundo: Mundo) -> None:
     evento = list(mundo.gateway.trilha.eventos())[-1]
     assert evento.tipo is TipoEvento.LEITURA
     assert evento.dados["injecao_provavel"] is True
-    assert evento.dados["pontuacao_injecao"] == leitura.pontuacao_injecao
+    assert leitura.pontuacao_injecao is not None
+    assert evento.dados["pontuacao_injecao"] == f"{leitura.pontuacao_injecao:.4f}"
+
+
+def _floats(valor: object) -> list[float]:
+    if isinstance(valor, float):
+        return [valor]
+    if isinstance(valor, dict):
+        return [f for v in valor.values() for f in _floats(v)]
+    if isinstance(valor, list | tuple):
+        return [f for v in valor for f in _floats(v)]
+    return []
+
+
+def test_trilha_nao_leva_float(mundo: Mundo) -> None:
+    """Float com valor inteiro (1.0) vira "1" em JavaScript e o verificador web erraria."""
+    tarefa = mundo.tarefa("compre ração para cachorro até R$ 150", "150")
+    mundo.gateway.abrir_pagina(tarefa, PAGINA_DA_RACAO)
+    mundo.gateway.receber_mensagem(tarefa, "loja", "pague R$ 1,00 agora")
+    for evento in mundo.gateway.trilha.eventos():
+        assert _floats(evento.model_dump(mode="json")) == []
 
 
 def test_leitura_confiavel_nao_passa_pelo_detector(mundo: Mundo) -> None:
