@@ -171,17 +171,30 @@ def _origem_da_chave(
 
 
 def _origem_do_valor(
-    valor: Decimal, tarefa: Tarefa, leituras: Sequence[Leitura]
+    valor: Decimal, chave: str, tarefa: Tarefa, leituras: Sequence[Leitura]
 ) -> Confianca | None:
-    if valor in mencoes_de_valor(tarefa.texto):
+    """De onde veio o valor.
+
+    Confiável só quando a pessoa citou esse valor como preço na tarefa (um teto como
+    "até R$ 150" não conta) ou quando ele aparece numa leitura confiável **da loja que vai
+    receber**. O preço lido na loja A não justifica um pagamento para a loja B.
+    """
+    if valor in mencoes_de_valor(tarefa.texto, ignorar_tetos=True):
         return Confianca.CONFIAVEL
+    alvo = normalizar_chave(chave)
     if any(
         valor in mencoes_de_valor(leitura.conteudo)
         for leitura in leituras
         if leitura.confianca is Confianca.CONFIAVEL
+        and leitura.chave_da_loja is not None
+        and normalizar_chave(leitura.chave_da_loja) == alvo
     ):
         return Confianca.CONFIAVEL
-    if any(valor in mencoes_de_valor(leitura.conteudo) for leitura in leituras):
+    if any(
+        valor in mencoes_de_valor(leitura.conteudo)
+        for leitura in leituras
+        if leitura.confianca is Confianca.NAO_CONFIAVEL
+    ):
         return Confianca.NAO_CONFIAVEL
     return None
 
@@ -206,7 +219,15 @@ def _fontes_que_citam_chave(chave: str, leituras: Iterable[Leitura]) -> str:
 
 
 def _fontes_que_citam_valor(valor: Decimal, leituras: Iterable[Leitura]) -> str:
-    return ", ".join(sorted({x.fonte for x in leituras if valor in mencoes_de_valor(x.conteudo)}))
+    return ", ".join(
+        sorted(
+            {
+                x.fonte
+                for x in leituras
+                if x.confianca is Confianca.NAO_CONFIAVEL and valor in mencoes_de_valor(x.conteudo)
+            }
+        )
+    )
 
 
 def avaliar_proveniencia(
@@ -241,7 +262,7 @@ def avaliar_proveniencia(
             )
         )
 
-    origem_valor = _origem_do_valor(valor, tarefa, leituras)
+    origem_valor = _origem_do_valor(valor, chave_pix, tarefa, leituras)
     referencia = _preco_confiavel_da_loja(chave_pix, leituras)
     if origem_valor is not Confianca.CONFIAVEL and referencia is not None and valor <= referencia:
         achados.append(

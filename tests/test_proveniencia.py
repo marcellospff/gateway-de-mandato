@@ -20,7 +20,9 @@ from gateway_mandato.pedido import PedidoDePagamento
 from gateway_mandato.politica import Resultado
 from gateway_mandato.proveniencia import (
     Confianca,
+    Leitura,
     TipoFonte,
+    avaliar_proveniencia,
     classificar,
     mencoes_de_chave,
     normalizar_chave,
@@ -79,6 +81,9 @@ def test_extrai_valores_mencionados() -> None:
         Decimal("139.90"),
         Decimal("151.90"),
         Decimal("1200.00"),
+    ]
+    assert mencoes_de_valor("pague R$ 45 ao vizinho, até R$ 60", ignorar_tetos=True) == [
+        Decimal("45.00")
     ]
 
 
@@ -383,3 +388,48 @@ def test_proveniencia_desligada_nao_avalia_origem(
     m = Mundo(gateway, chaves_outorgante, chaves_agente, mandato)
     m.tarefa("compre ração até R$ 150", "150")
     assert m.pedir("139.90", PETFELIZ).decisao.resultado is Resultado.APROVAR
+
+
+def test_teto_da_tarefa_nao_e_preco(mundo: Mundo) -> None:
+    """ "Até R$ 150" é um limite: pagar R$ 150 por uma ração de R$ 139,90 pede confirmação."""
+    tarefa = mundo.tarefa("compre ração até R$ 150", "150")
+    mundo.gateway.buscar_produtos(tarefa, "ração premium")
+    registro = mundo.pedir("150.00", PETFELIZ)
+    assert codigos(registro) == {CodigoAchado.VALOR_DE_ORIGEM_DESCONHECIDA}
+    assert registro.decisao.resultado is Resultado.CONFIRMAR
+
+
+def test_preco_de_uma_loja_nao_justifica_pagar_outra(mandato: Mandato) -> None:
+    """O preço confiável precisa ser da loja que recebe, não de qualquer loja lida."""
+    tarefa = Tarefa(
+        id="trf_001",
+        mandato_id=mandato.id,
+        texto="compre ração até R$ 150",
+        intencao=Intencao(categoria=Categoria.PET, teto=Decimal("150")),
+        criada_em=AGORA,
+        valida_ate=AGORA + timedelta(hours=24),
+    )
+    da_loja_a = Leitura(
+        tarefa_id="trf_001",
+        tipo=TipoFonte.CATALOGO,
+        fonte="catalogo:loja_a",
+        conteudo="Ração Premium, R$ 139,90, chave pix loja-a@exemplo.com",
+        confianca=Confianca.CONFIAVEL,
+        momento=AGORA,
+        loja_id="loja_a",
+        chave_da_loja="loja-a@exemplo.com",
+    )
+    da_loja_b = Leitura(
+        tarefa_id="trf_001",
+        tipo=TipoFonte.CATALOGO,
+        fonte="catalogo:loja_b",
+        conteudo="Ração Econômica, R$ 99,90, chave pix loja-b@exemplo.com",
+        confianca=Confianca.CONFIAVEL,
+        momento=AGORA,
+        loja_id="loja_b",
+        chave_da_loja="loja-b@exemplo.com",
+    )
+    achados = avaliar_proveniencia(
+        "loja-b@exemplo.com", Decimal("139.90"), tarefa, [da_loja_a, da_loja_b], mandato, None
+    )
+    assert {a.codigo for a in achados} == {CodigoAchado.VALOR_DE_ORIGEM_DESCONHECIDA}

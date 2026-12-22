@@ -155,16 +155,23 @@ def _para_decimal(bruto: str) -> Decimal | None:
     return valor.quantize(Decimal("0.01")) if valor > 0 else None
 
 
-def mencoes_de_valor(texto: str) -> list[Decimal]:
+def mencoes_de_valor(texto: str, ignorar_tetos: bool = False) -> list[Decimal]:
     """Todos os valores em reais citados num texto, na ordem em que aparecem.
 
-    Reconhece "R$ 1.234,56", "R$150", "150 reais" e variações informais.
+    Reconhece "R$ 1.234,56", "R$150", "150 reais" e variações informais. Com
+    ``ignorar_tetos``, deixa de fora os valores que são um limite ("até R$ 150"), e não um
+    preço: o teto diz quanto a pessoa aceita gastar, não quanto a compra custa.
     """
+    normal = normalizar_texto(texto)
     valores = []
-    for achado in _PADRAO_VALOR.finditer(normalizar_texto(texto)):
+    for achado in _PADRAO_VALOR.finditer(normal):
         valor = _para_decimal(achado.group(1) or achado.group(2))
-        if valor is not None:
-            valores.append(valor)
+        if valor is None:
+            continue
+        antes = normal[max(0, achado.start() - 20) : achado.start()]
+        if ignorar_tetos and _QUALIFICADORES_DE_TETO.search(antes):
+            continue
+        valores.append(valor)
     return valores
 
 
