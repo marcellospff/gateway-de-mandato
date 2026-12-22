@@ -51,6 +51,7 @@ function DetalheDoPasso({ passo }: { passo: TPasso }) {
     case "busca":
     case "pagina":
     case "mensagem":
+    case "avaliacao":
     case "carrinho": {
       const leituras = [
         ...(detalhes.leitura ? [detalhes.leitura] : []),

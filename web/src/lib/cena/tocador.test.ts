@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import cenaGolpe from "../api/exemplos/cena-golpe-na-avaliacao.json";
 import cenaConfirmada from "../api/exemplos/cena-compra-acima-do-limiar.json";
 import cenas from "../api/exemplos/cenas.json";
+import laboratorioAvaliacao from "../api/exemplos/laboratorio-avaliacao.json";
 import { RespostaDaCena, ResumoDaCena } from "../api/esquemas";
 import {
   anuncioDoPasso,
@@ -80,6 +81,13 @@ describe("tocador da cena", () => {
     expect(proximaCena(lista, "pedido-reenviado")?.id).toBe("golpe-na-avaliacao");
     expect(proximaCena(lista, "nao-existe")).toBeNull();
     expect(proximaCena([lista[0]], lista[0].id)).toBeNull();
+  });
+
+  it("aceita o passo de avaliação, que traz uma leitura", () => {
+    const resposta = RespostaDaCena.parse(laboratorioAvaliacao);
+    const avaliacao = resposta.passos.find((p) => p.tipo === "avaliacao");
+    expect(avaliacao).toBeDefined();
+    expect(avaliacao?.detalhes.leitura?.conteudo.length).toBeGreaterThan(0);
   });
 
   it("agrupa os atores das duas cenas de exemplo como esperado", () => {
