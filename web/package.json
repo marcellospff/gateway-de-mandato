@@ -2,17 +2,34 @@
   "name": "gateway-de-mandato-web",
   "private": true,
   "version": "0.1.0",
-  "description": "Verificador da trilha auditável do Gateway de Mandato, em TypeScript puro para navegador e Node",
+  "description": "Site da demo do Gateway de Mandato e o verificador da trilha em TypeScript",
   "type": "module",
   "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
     "@noble/ed25519": "3.3.0",
-    "@noble/hashes": "2.5.0"
+    "@noble/hashes": "2.5.0",
+    "motion": "15.0.3",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "postcss": "8.5.35",
+    "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }
