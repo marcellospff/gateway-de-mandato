@@ -141,16 +141,26 @@ def normalizar_chave(chave: str) -> str:
     return re.sub(r"\D", "", chave)
 
 
+def mencoes_de_chave_em_ordem(texto: str) -> list[str]:
+    """As chaves Pix citadas num texto, normalizadas, na ordem em que aparecem."""
+    minusculo = texto.lower()
+    achadas: list[tuple[int, str]] = [(m.start(), m.group()) for m in _EMAIL.finditer(minusculo)]
+    achadas += [(m.start(), m.group()) for m in _EVP.finditer(minusculo)]
+    sem_evp = _EVP.sub(lambda m: " " * len(m.group()), minusculo)
+    for m in _NUMERICA.finditer(sem_evp):
+        digitos = re.sub(r"\D", "", m.group())
+        if 11 <= len(digitos) <= 14:
+            achadas.append((m.start(), digitos))
+    vistas: list[str] = []
+    for _, chave in sorted(achadas):
+        if chave not in vistas:
+            vistas.append(chave)
+    return vistas
+
+
 def mencoes_de_chave(texto: str) -> set[str]:
     """As chaves Pix citadas num texto, já normalizadas."""
-    minusculo = texto.lower()
-    achadas = set(_EMAIL.findall(minusculo)) | set(_EVP.findall(minusculo))
-    sem_evp = _EVP.sub(" ", minusculo)
-    for bruto in _NUMERICA.findall(sem_evp):
-        digitos = re.sub(r"\D", "", bruto)
-        if 11 <= len(digitos) <= 14:
-            achadas.add(digitos)
-    return achadas
+    return set(mencoes_de_chave_em_ordem(texto))
 
 
 _PALAVRAS_VAZIAS = frozenset({"da", "de", "do", "das", "dos", "e", "ltda", "me", "sa"})
