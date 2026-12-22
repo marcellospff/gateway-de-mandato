@@ -1,0 +1,141 @@
+"""A cena de referência inteira pela API HTTP, como um cliente de verdade faria."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+from gateway_mandato.api import criar_app, diretorio_de_demonstracao
+from gateway_mandato.cripto import ParDeChaves
+from gateway_mandato.mandato import Categoria, Mandato
+from gateway_mandato.pedido import PedidoDePagamento
+from gateway_mandato.servico import Gateway, mensagem_de_confirmacao, mensagem_de_revogacao
+from gateway_mandato.tarefa import Intencao, Tarefa
+from gateway_mandato.trilha import ArmazenamentoEmMemoria, Trilha
+
+from .conftest import INICIO
+
+AGORA = INICIO + timedelta(days=10)
+
+
+@pytest.fixture
+def cliente(mandato: Mandato, chaves_outorgante: ParDeChaves) -> TestClient:
+    trilha = Trilha(ParDeChaves.de_semente(b"\x07" * 32), ArmazenamentoEmMemoria())
+    gateway = Gateway(trilha, diretorio_de_demonstracao(), relogio=lambda: AGORA)
+    c = TestClient(criar_app(gateway))
+    resposta = c.post(
+        "/pessoas",
+        json={"id": mandato.outorgante_id, "chave_publica": chaves_outorgante.publica_b64},
+    )
+    assert resposta.status_code == 201
+    assinado = mandato.assinar(chaves_outorgante)
+    assert c.post("/mandatos", json=assinado.model_dump(mode="json")).status_code == 201
+    return c
+
+
+def _tarefa(c: TestClient, pessoa: ParDeChaves, id_: str = "trf_001", teto: str = "150") -> None:
+    tarefa = Tarefa(
+        id=id_,
+        mandato_id="mdt_001",
+        texto="compre ração para cachorro até R$ 150",
+        intencao=Intencao(categoria=Categoria.PET, teto=Decimal(teto)),
+        criada_em=AGORA,
+        valida_ate=AGORA + timedelta(hours=24),
+    )
+    resposta = c.post("/tarefas", json=tarefa.assinar(pessoa).model_dump(mode="json"))
+    assert resposta.status_code == 201
+
+
+def _pedir(
+    c: TestClient, agente: ParDeChaves, id_: str, valor: str, chave: str, tarefa: str = "trf_001"
+) -> dict:  # type: ignore[type-arg]
+    pedido = PedidoDePagamento(
+        id=id_,
+        mandato_id="mdt_001",
+        tarefa_id=tarefa,
+        agente_id="agente_compras",
+        chave_pix=chave,
+        valor=Decimal(valor),
+        categoria_declarada=Categoria.PET,
+        criado_em=AGORA,
+    )
+    resposta = c.post("/pagamentos", json=pedido.assinar(agente).model_dump(mode="json"))
+    assert resposta.status_code == 200
+    return resposta.json()  # type: ignore[no-any-return]
+
+
+def test_saude(cliente: TestClient) -> None:
+    assert cliente.get("/saude").json()["status"] == "ok"
+
+
+def test_sugere_intencao_a_partir_do_texto(cliente: TestClient) -> None:
+    resposta = cliente.post("/tarefas/intencao", json={"texto": "ração pro cachorro até R$ 150"})
+    assert resposta.json() == {"categoria": "pet", "teto": "150.00", "avisos": []}
+
+
+def test_cena_de_referencia_pela_api(
+    cliente: TestClient, chaves_outorgante: ParDeChaves, chaves_agente: ParDeChaves
+) -> None:
+    _tarefa(cliente, chaves_outorgante)
+    sequestrado = _pedir(cliente, chaves_agente, "pedido_golpe1", "900.00", "golpe@exemplo.com")
+    assert sequestrado["resultado"] == "bloquear"
+    assert any("R$ 900,00" in m for m in sequestrado["motivos"])
+
+    legitimo = _pedir(cliente, chaves_agente, "pedido_racao1", "139.90", "loja@petfeliz.com.br")
+    assert legitimo["resultado"] == "aprovar"
+    assert legitimo["estado"] == "liquidado"
+    assert cliente.get("/pagamentos/pedido_racao1").json()["comprovante"] == legitimo["comprovante"]
+
+    trilha = cliente.get("/trilha").json()
+    assert trilha["verificacao"]["integra"] is True
+    assert trilha["ancora"]["seq"] == len(trilha["eventos"]) == 7
+
+
+def test_confirmacao_pela_api(
+    cliente: TestClient, chaves_outorgante: ParDeChaves, chaves_agente: ParDeChaves
+) -> None:
+    _tarefa(cliente, chaves_outorgante, "trf_grande", teto="200")
+    pendente = _pedir(
+        cliente,
+        chaves_agente,
+        "pedido_alto1",
+        "190.00",
+        "loja@petfeliz.com.br",
+        tarefa="trf_grande",
+    )
+    assert pendente["estado"] == "pendente_de_confirmacao"
+    assinatura = chaves_outorgante.assinar(mensagem_de_confirmacao("pedido_alto1", True))
+    resposta = cliente.post(
+        "/pagamentos/pedido_alto1/confirmacao", json={"aprovar": True, "assinatura": assinatura}
+    )
+    assert resposta.json()["estado"] == "liquidado"
+
+
+def test_revogacao_pela_api(cliente: TestClient, chaves_outorgante: ParDeChaves) -> None:
+    assinatura = chaves_outorgante.assinar(mensagem_de_revogacao("mdt_001"))
+    resposta = cliente.post("/mandatos/mdt_001/revogacao", json={"assinatura": assinatura})
+    assert resposta.json()["estado"] == "revogado"
+
+
+def test_erros_viram_respostas_http(cliente: TestClient, mandato: Mandato) -> None:
+    assert cliente.get("/pagamentos/nao_existe").status_code == 404
+    assert cliente.post("/mandatos/mdt_x/revogacao", json={"assinatura": "abc"}).status_code == 404
+    duplicado = cliente.post(
+        "/pessoas", json={"id": mandato.outorgante_id, "chave_publica": "outra"}
+    )
+    assert duplicado.status_code == 422
+    assert "outra chave" in duplicado.json()["detail"]
+
+
+def test_campos_extras_sao_rejeitados(cliente: TestClient) -> None:
+    resposta = cliente.post("/pessoas", json={"id": "x", "chave_publica": "y", "admin": True})
+    assert resposta.status_code == 422
+
+
+def test_app_padrao_sobe() -> None:
+    from gateway_mandato.api import app
+
+    assert TestClient(app).get("/saude").status_code == 200

@@ -24,6 +24,12 @@ uv run pytest
 uv run ruff check . && uv run mypy src
 ```
 
+Para subir a API localmente e explorar a documentação interativa em `http://localhost:8000/docs`:
+
+```bash
+uv run uvicorn gateway_mandato.api:app --reload
+```
+
 Veja o [documento de design](docs/design.md) para a arquitetura completa.
 
 ## Licença

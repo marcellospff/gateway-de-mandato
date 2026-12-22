@@ -8,6 +8,7 @@ license = { text = "MIT" }
 dependencies = [
     "pydantic>=2.7",
     "cryptography>=42",
+    "fastapi>=0.168.4",
 ]
 
 [dependency-groups]
@@ -16,6 +17,8 @@ dev = [
     "pytest-cov>=5",
     "ruff>=0.6",
     "mypy>=1.11",
+    "uvicorn>=0.58.0",
+    "httpx2>=2.18.1",
 ]
 
 [build-system]

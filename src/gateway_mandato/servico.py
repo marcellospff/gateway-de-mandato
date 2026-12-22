@@ -50,6 +50,10 @@ class ErroDoGateway(Exception):
     """Operação recusada antes de qualquer pagamento (cadastro inválido, pedido inexistente)."""
 
 
+class NaoEncontrado(ErroDoGateway):
+    """O recurso pedido (mandato, pedido) não existe."""
+
+
 class Liquidante(Protocol):
     def liquidar(self, pedido: PedidoDePagamento) -> str:
         """Executa a transferência e devolve o identificador do comprovante."""
@@ -235,7 +239,7 @@ class Gateway:
     ) -> RegistroDoPedido:
         registro = self._pedidos.get(pedido_id)
         if registro is None:
-            raise ErroDoGateway("pedido não encontrado")
+            raise NaoEncontrado("pedido não encontrado")
         if registro.estado is not EstadoPedido.PENDENTE_DE_CONFIRMACAO:
             raise ErroDoGateway(f"o pedido não está aguardando confirmação ({registro.estado})")
         estado = self._estado_do_mandato(registro.pedido.mandato_id)
@@ -285,10 +289,12 @@ class Gateway:
     def _estado_do_mandato(self, mandato_id: str) -> _EstadoDoMandato:
         estado = self._mandatos.get(mandato_id)
         if estado is None:
-            raise ErroDoGateway("mandato não encontrado")
+            raise NaoEncontrado("mandato não encontrado")
         return estado
 
-    def _reavaliar_na_confirmacao(self, registro: RegistroDoPedido, agora: datetime) -> list[Achado]:
+    def _reavaliar_na_confirmacao(
+        self, registro: RegistroDoPedido, agora: datetime
+    ) -> list[Achado]:
         """Reavaliação na confirmação, desconsiderando o próprio pedido pendente."""
         estado = self._mandatos[registro.pedido.mandato_id]
         estado.pedidos.remove(registro)
