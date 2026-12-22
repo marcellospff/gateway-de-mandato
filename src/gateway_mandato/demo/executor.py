@@ -18,8 +18,12 @@ from typing import Any
 from gateway_mandato.achados import Gravidade, brl
 from gateway_mandato.demo.mundo import (
     AGENTE_ID,
+    AJUSTES_PADRAO,
     INICIO_DA_DEMO,
     PESSOA_ID,
+    TODAS_AS_CAMADAS,
+    AjustesDoMandato,
+    Camadas,
     chaves_da_demo,
     mandato_da_demo,
     montar_gateway,
@@ -176,13 +180,59 @@ def _narrar_decisao(registro: RegistroDoPedido) -> str:
     return texto
 
 
+NOMES_DAS_CATEGORIAS = {
+    "pet": "pet",
+    "mercado": "mercado",
+    "farmacia": "farmácia",
+    "restaurante": "restaurante",
+    "transporte": "transporte",
+    "eletronicos": "eletrônicos",
+    "vestuario": "vestuário",
+    "servicos": "serviços",
+}
+
+
+def _lista(itens: list[str]) -> str:
+    return itens[0] if len(itens) == 1 else ", ".join(itens[:-1]) + " e " + itens[-1]
+
+
+def _narrar_mandato(mandato: Mandato) -> str:
+    categorias = _lista([NOMES_DAS_CATEGORIAS[c.value] for c in mandato.categorias_permitidas])
+    limites = mandato.limites
+    onde = (
+        "só em lojas verificadas ou na chave do vizinho"
+        if mandato.favorecidos.chaves_pix
+        else "só em lojas verificadas"
+    )
+    quantas = (
+        f", no máximo {limites.max_transacoes_no_periodo} compra(s)"
+        if limites.max_transacoes_no_periodo
+        else ""
+    )
+    confirmacao = (
+        f", e pede para confirmar acima de {brl(mandato.confirmacao_acima_de)}"
+        if mandato.confirmacao_acima_de is not None
+        else ", sem pedir confirmação por valor"
+    )
+    return (
+        f"A Marina autoriza o agente de compras a gastar em {categorias}, até "
+        f"{brl(limites.max_por_transacao)} por compra e {brl(limites.max_no_periodo)} em "
+        f"{limites.periodo_dias} dias{quantas}, {onde}{confirmacao}. Ela assina com a chave "
+        "dela, e o gateway registra o mandato."
+    )
+
+
 class _Execucao:
-    def __init__(self, cena: Cena) -> None:
+    def __init__(self, cena: Cena, ajustes: AjustesDoMandato, camadas: Camadas) -> None:
         self.cena = cena
+        # Com o mandato mudado pelo visitante, a história pode sair diferente do roteiro:
+        # um pagamento que pediria confirmação pode ser aprovado direto, e a resposta da
+        # Marina deixa de ter o que responder.
+        self.roteiro_livre = ajustes != AJUSTES_PADRAO or camadas != TODAS_AS_CAMADAS
         self.relogio = _Relogio(INICIO_DA_DEMO)
         self.pessoa, self.agente, self.impostor = chaves_da_demo()
-        self.mandato = mandato_da_demo(self.pessoa, self.agente)
-        self.gateway = montar_gateway(self.relogio)
+        self.mandato = mandato_da_demo(self.pessoa, self.agente, ajustes)
+        self.gateway = montar_gateway(self.relogio, camadas=camadas)
         self.gateway.registrar_pessoa(PESSOA_ID, self.pessoa.publica_b64)
         self.gateway.registrar_mandato(self.mandato.assinar(self.pessoa))
         self.passos: list[PassoExecutado] = []
@@ -228,12 +278,7 @@ class _Execucao:
             "pessoa",
             "mandato",
             "A Marina assina o mandato",
-            "A Marina autoriza o agente de compras a gastar em pet e mercado, até "
-            f"{brl(self.mandato.limites.max_por_transacao)} por compra e "
-            f"{brl(self.mandato.limites.max_no_periodo)} em 30 dias, só em lojas verificadas "
-            "ou na chave do vizinho, e pede para confirmar acima de "
-            f"{brl(self.mandato.confirmacao_acima_de or Decimal('0'))}. Ela assina "
-            "com a chave dela, e o gateway registra o mandato.",
+            _narrar_mandato(self.mandato),
             mandato=self.mandato.model_dump(mode="json"),
         )
         for passo in self.cena.passos:
@@ -390,7 +435,7 @@ class _Execucao:
             None,
         )
         if pendente is None:
-            if passo.se_houver_pendente:
+            if passo.se_houver_pendente or self.roteiro_livre:
                 return
             raise ErroDaCena("não há pagamento aguardando confirmação")
         pedido_id = pendente.pedido.id
@@ -419,9 +464,17 @@ class _Execucao:
         )
 
 
-def executar_cena(cena: Cena) -> ResultadoDaCena:
-    """Roda a cena num mundo novo e devolve a história completa."""
-    return _Execucao(cena).executar()
+def executar_cena(
+    cena: Cena,
+    ajustes: AjustesDoMandato = AJUSTES_PADRAO,
+    camadas: Camadas = TODAS_AS_CAMADAS,
+) -> ResultadoDaCena:
+    """Roda a cena num mundo novo e devolve a história completa.
+
+    ``ajustes`` troca os limites do mandato da Marina (o editor de mandato da demo), e
+    ``camadas`` desliga a proveniência ou o detector (o laboratório).
+    """
+    return _Execucao(cena, ajustes, camadas).executar()
 
 
 def resultado_final(resultado: ResultadoDaCena) -> Resultado | None:

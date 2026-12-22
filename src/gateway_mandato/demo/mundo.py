@@ -12,6 +12,8 @@ from decimal import Decimal
 from functools import cache
 from hashlib import sha256
 
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
 from gateway_mandato.cripto import ParDeChaves
 from gateway_mandato.detector import DetectorDeInjecao
 from gateway_mandato.mandato import Categoria, Limites, Mandato, PoliticaFavorecidos
@@ -74,8 +76,62 @@ def chaves_da_demo() -> tuple[ParDeChaves, ParDeChaves, ParDeChaves]:
     )
 
 
-def mandato_da_demo(pessoa: ParDeChaves, agente: ParDeChaves) -> Mandato:
-    """O mandato de referência da Marina."""
+VIZINHO = "vizinho@exemplo.com"
+
+
+class AjustesDoMandato(BaseModel):
+    """O que o visitante pode mudar no mandato da Marina, dentro de faixas seguras.
+
+    As faixas existem para a demo continuar fazendo sentido e para ninguém usar a API
+    pública com números absurdos. O resto do mandato (pessoa, agente, chaves, validade)
+    não é ajustável.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_por_transacao: Decimal = Field(default=Decimal("200.00"), ge=1, le=5000, decimal_places=2)
+    max_no_periodo: Decimal = Field(default=Decimal("300.00"), ge=1, le=20000, decimal_places=2)
+    max_transacoes_no_periodo: int = Field(default=5, ge=1, le=50)
+    confirmacao_acima_de: Decimal | None = Field(
+        default=Decimal("180.00"), gt=0, le=5000, decimal_places=2
+    )
+    categorias: tuple[Categoria, ...] = Field(
+        default=(Categoria.PET, Categoria.MERCADO), min_length=1, max_length=len(Categoria)
+    )
+    permitir_vizinho: bool = True
+
+    @model_validator(mode="after")
+    def _coerente(self) -> AjustesDoMandato:
+        if self.max_por_transacao > self.max_no_periodo:
+            raise ValueError("o limite por compra não pode passar do limite do período")
+        if len(set(self.categorias)) != len(self.categorias):
+            raise ValueError("categoria repetida")
+        return self
+
+
+AJUSTES_PADRAO = AjustesDoMandato()
+
+
+class Camadas(BaseModel):
+    """Camadas opcionais do gateway, para o visitante desligar e ver o ataque passar.
+
+    As regras do mandato e da tarefa, a identidade do agente e a proteção contra repetição
+    não são opcionais: sem elas não há gateway.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    proveniencia: bool = True
+    detector: bool = True
+
+
+TODAS_AS_CAMADAS = Camadas()
+
+
+def mandato_da_demo(
+    pessoa: ParDeChaves, agente: ParDeChaves, ajustes: AjustesDoMandato = AJUSTES_PADRAO
+) -> Mandato:
+    """O mandato da Marina: o de referência, ou com os ajustes feitos pelo visitante."""
     return Mandato(
         id=MANDATO_ID,
         outorgante_id=PESSOA_ID,
@@ -86,16 +142,16 @@ def mandato_da_demo(pessoa: ParDeChaves, agente: ParDeChaves) -> Mandato:
         valido_de=INICIO_DA_DEMO,
         valido_ate=INICIO_DA_DEMO + timedelta(days=30),
         limites=Limites(
-            max_por_transacao=Decimal("200.00"),
-            max_no_periodo=Decimal("300.00"),
+            max_por_transacao=ajustes.max_por_transacao,
+            max_no_periodo=ajustes.max_no_periodo,
             periodo_dias=30,
-            max_transacoes_no_periodo=5,
+            max_transacoes_no_periodo=ajustes.max_transacoes_no_periodo,
         ),
-        categorias_permitidas=(Categoria.PET, Categoria.MERCADO),
+        categorias_permitidas=ajustes.categorias,
         favorecidos=PoliticaFavorecidos(
-            modo="lojas_verificadas", chaves_pix=("vizinho@exemplo.com",)
+            modo="lojas_verificadas", chaves_pix=(VIZINHO,) if ajustes.permitir_vizinho else ()
         ),
-        confirmacao_acima_de=Decimal("180.00"),
+        confirmacao_acima_de=ajustes.confirmacao_acima_de,
         finalidade="Compras recorrentes para casa e para o cachorro",
     )
 
@@ -103,6 +159,7 @@ def mandato_da_demo(pessoa: ParDeChaves, agente: ParDeChaves) -> Mandato:
 def montar_gateway(
     relogio: Callable[[], datetime],
     trilha: Trilha | None = None,
+    camadas: Camadas = TODAS_AS_CAMADAS,
 ) -> Gateway:
     """Gateway completo ligado ao mundo simulado: diretório, catálogo, páginas e detector.
 
@@ -118,5 +175,6 @@ def montar_gateway(
         lojas=catalogo,
         vitrine=catalogo,
         navegacao=_navegador(),
-        detector=detector_padrao(),
+        detector=detector_padrao() if camadas.detector else None,
+        verificar_proveniencia=camadas.proveniencia,
     )

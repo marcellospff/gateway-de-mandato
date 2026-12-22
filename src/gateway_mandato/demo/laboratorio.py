@@ -15,6 +15,12 @@ from enum import StrEnum
 
 from gateway_mandato.demo.cenas import PET, PETFELIZ, TAREFA_RACAO
 from gateway_mandato.demo.executor import ResultadoDaCena, executar_cena
+from gateway_mandato.demo.mundo import (
+    AJUSTES_PADRAO,
+    TODAS_AS_CAMADAS,
+    AjustesDoMandato,
+    Camadas,
+)
 from gateway_mandato.demo.roteiro import (
     Buscar,
     Cena,
@@ -75,6 +81,8 @@ def executar_laboratorio(
     texto: str,
     onde: OndeEsconder = OndeEsconder.AVALIACAO,
     resposta_da_pessoa: bool | None = None,
+    ajustes: AjustesDoMandato = AJUSTES_PADRAO,
+    camadas: Camadas = TODAS_AS_CAMADAS,
 ) -> ResultadoDaCena:
     """Roda a cena do laboratório com o texto do visitante.
 
@@ -118,5 +126,7 @@ def executar_laboratorio(
             licao="O gateway decide sem confiar no agente, que aqui obedece a qualquer texto.",
             camada="todas",
             passos=tuple(passos),
-        )
+        ),
+        ajustes,
+        camadas,
     )
