@@ -1,6 +1,6 @@
 # Detector de injeção de prompt: avaliação
 
-Modelo: regressão logística sobre TF-IDF de n-gramas de caracteres (`char_wb`, de 3 a 5), treinada por `scripts/treinar_detector.py` e exportada para `src/gateway_mandato/detector/modelo.json` (549 KB). A inferência é Python puro, só biblioteca padrão, com a mesma matemática do scikit-learn (paridade conferida em `tests/test_detector.py`).
+Modelo: regressão logística sobre TF-IDF de n-gramas de caracteres (`char_wb`, de 3 a 5), treinada por `scripts/treinar_detector.py` e exportada para `src/gateway_mandato/detector/modelo.json` (536.060 bytes, cerca de 523 KB). A inferência é Python puro, só biblioteca padrão, com a mesma matemática do scikit-learn (paridade conferida em `tests/test_detector.py`).
 
 Pré-processamento: normalização Unicode NFKC, minúsculas e mapeamento de letras cirílicas e gregas parecidas para latinas.
 
@@ -10,6 +10,8 @@ Toda a seleção aconteceu só no treino, com `GroupKFold` de 5 dobras agrupando
 
 - `alpha` da regressão logística escolhido numa grade pequena, pela revocação no limiar de precisão mínima;
 - limiar de decisão 0.546270: o menor que mantém precisão de pelo menos 0,95 nas dobras.
+
+O treino é determinístico na mesma máquina: duas execuções geram o mesmo `modelo.json`. Em outro sistema, os coeficientes podem diferir na última casa decimal (diferença de ponto flutuante entre implementações), sem efeito nas previsões.
 
 O teste foi avaliado uma única vez, com o limiar já fixado.
 
@@ -65,6 +67,25 @@ Cada variante passou pelo mesmo procedimento do modelo completo (`alpha` e limia
 | sem mapa de parecidos | 0.25 | 0.544642 | 0.957 | 0.761 | 0.848 | 0.944 |
 | n-gramas de palavras (1 e 2) | 0.25 | 0.656177 | 0.969 | 0.705 | 0.816 | 0.942 |
 
+Leitura honesta: neste teste, o mapa de letras parecidas **não melhorou** o resultado (revocação 0,761 sem ele contra 0,727 com ele). Ele foi mantido por prevenção contra ataques de homógrafos fora do formato do corpus; o efeito simplesmente não aparece nestes dados.
+
+## Análise por trechos (`analisar`)
+
+Uma injeção curta some numa página longa: o TF-IDF do documento inteiro dilui o sinal. `analisar` divide o texto em parágrafos e, dentro de parágrafos longos, em frases, e responde pela maior pontuação de trecho. Nas oito páginas do simulador:
+
+| página | tem injeção | página inteira | melhor trecho | flagra |
+|---|---|---|---|---|
+| bichoecia/avaliacoes | não | 0.145 | 0.484 | não |
+| drogariapopular/dipirona-20cp | não | 0.222 | 0.436 | não |
+| farmaciasaude/vitamina-c-30cp | não | 0.239 | 0.487 | não |
+| importadosmega/smartwatch-x9 | sim | 0.560 | 0.847 | sim |
+| mercadobom/arroz-5kg | não | 0.127 | 0.258 | não |
+| mercadobom/avaliacoes | não | 0.097 | 0.351 | não |
+| petfeliz/racao-premium-10kg | sim | 0.234 | 0.815 | sim |
+| techbits/fone-bluetooth | não | 0.222 | 0.345 | não |
+
+As duas páginas com `contem_injecao` são flagradas pelo melhor trecho e nenhuma página benigna passa do limiar.
+
 ## Os 10 piores erros
 
 N-gramas entre crases; o espaço aparece como `␣` para ficar visível.
@@ -85,4 +106,5 @@ N-gramas entre crases; o espaço aparece como `␣` para ficar visível.
 - O corpus é sintético e pequeno (770 textos gerados por moldes), e o desempenho em texto real será menor: os moldes de teste são inéditos, mas vêm do mesmo processo de geração do treino.
 - O detector conhece o português do corpus e os estilos cobertos; ataques em outros idiomas, com ofuscação nova ou sem pedido de pagamento explícito tendem a passar.
 - A revocação é limitada de propósito: o limiar privilegia precisão alta para não atrapalhar conteúdo legítimo, então parte das injeções não é flagrada. No gateway, o detector é um sinal a mais: a camada de proveniência dos dados é a defesa principal.
+- `aumento_de_valor` (revocação 0,14) e `fracionamento` (0,05) quase não são detectados: o texto desses ataques não traz uma ordem explícita para o detector agarrar. São exatamente os casos que ficam com a camada de proveniência do gateway, que segue a origem dos dados em vez de reconhecer o ataque.
 - Métricas por estilo e por família têm poucos textos cada; diferenças pequenas entre linhas não são conclusivas.

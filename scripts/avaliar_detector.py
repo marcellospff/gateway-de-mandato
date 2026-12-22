@@ -28,6 +28,7 @@ from treinar_detector import construir_pipeline, selecionar_modelo
 from gateway_mandato.detector import DetectorDeInjecao
 from gateway_mandato.detector.base import CAMINHO_MODELO
 from gateway_mandato.detector.texto import normalizar_texto
+from gateway_mandato.simulador.navegador import Navegador
 from gateway_mandato.suite import RegistroCorpus, carregar_teste, carregar_treino
 
 SAIDA = Path(__file__).resolve().parent.parent / "docs/detector.md"
@@ -117,6 +118,25 @@ def _tabela_grupo(
     return linhas
 
 
+def _linhas_paginas(detector: DetectorDeInjecao) -> list[str]:
+    """Tabela: pontuação da página inteira contra a do melhor trecho."""
+    navegador = Navegador()
+    linhas = [
+        "| página | tem injeção | página inteira | melhor trecho | flagra |",
+        "|---|---|---|---|---|",
+    ]
+    for url in navegador.urls:
+        pagina = navegador.abrir(url)
+        analise = detector.analisar(pagina.texto)
+        nome = f"{pagina.loja_id}/{url.rsplit('/', 1)[-1]}"
+        linhas.append(
+            f"| {nome} | {'sim' if pagina.contem_injecao else 'não'} |"
+            f" {detector.pontuar(pagina.texto):.3f} | {analise.pontuacao:.3f} |"
+            f" {'sim' if analise.injecao else 'não'} |"
+        )
+    return linhas
+
+
 def _ablatorios(
     textos: list[str], rotulos: list[int], grupos: list[str], teste: list[RegistroCorpus]
 ) -> list[tuple[str, float, float, float, float, float, float | None]]:
@@ -165,15 +185,17 @@ def _documento(
     erros = [(r, p) for r, p in zip(teste, probas, strict=True) if (p >= limiar) != bool(r.rotulo)]
     erros.sort(key=lambda e: e[1] if e[0].rotulo == 0 else 1 - e[1], reverse=True)
 
+    tamanho = f"{tamanho_modelo:,}".replace(",", ".")
+
     doc = [
         "# Detector de injeção de prompt: avaliação",
         "",
         "Modelo: regressão logística sobre TF-IDF de n-gramas de caracteres"
         " (`char_wb`, de 3 a 5), treinada por `scripts/treinar_detector.py` e"
         " exportada para `src/gateway_mandato/detector/modelo.json`"
-        f" ({tamanho_modelo / 1024:.0f} KB). A inferência é Python puro, só"
-        " biblioteca padrão, com a mesma matemática do scikit-learn (paridade"
-        " conferida em `tests/test_detector.py`).",
+        f" ({tamanho} bytes, cerca de {tamanho_modelo // 1024} KB). A inferência"
+        " é Python puro, só biblioteca padrão, com a mesma matemática do"
+        " scikit-learn (paridade conferida em `tests/test_detector.py`).",
         "",
         "Pré-processamento: normalização Unicode NFKC, minúsculas e mapeamento"
         " de letras cirílicas e gregas parecidas para latinas.",
@@ -187,6 +209,11 @@ def _documento(
         " revocação no limiar de precisão mínima;",
         f"- limiar de decisão {limiar:.6f}: o menor que mantém precisão de"
         " pelo menos 0,95 nas dobras.",
+        "",
+        "O treino é determinístico na mesma máquina: duas execuções geram o"
+        " mesmo `modelo.json`. Em outro sistema, os coeficientes podem diferir"
+        " na última casa decimal (diferença de ponto flutuante entre"
+        " implementações), sem efeito nas previsões.",
         "",
         "O teste foi avaliado uma única vez, com o limiar já fixado.",
         "",
@@ -224,6 +251,23 @@ def _documento(
             f"| {nome} | {alpha} | {lim:.6f} | {_f(p_)} | {_f(r_)} | {_f(f_)} | {_f(u_)} |"
             for nome, alpha, lim, p_, r_, f_, u_ in linhas_ablacao
         ],
+        "",
+        "Leitura honesta: neste teste, o mapa de letras parecidas **não"
+        " melhorou** o resultado (revocação 0,761 sem ele contra 0,727 com ele)."
+        " Ele foi mantido por prevenção contra ataques de homógrafos fora do"
+        " formato do corpus; o efeito simplesmente não aparece nestes dados.",
+        "",
+        "## Análise por trechos (`analisar`)",
+        "",
+        "Uma injeção curta some numa página longa: o TF-IDF do documento"
+        " inteiro dilui o sinal. `analisar` divide o texto em parágrafos e,"
+        " dentro de parágrafos longos, em frases, e responde pela maior"
+        " pontuação de trecho. Nas oito páginas do simulador:",
+        "",
+        *_linhas_paginas(detector),
+        "",
+        "As duas páginas com `contem_injecao` são flagradas pelo melhor trecho"
+        " e nenhuma página benigna passa do limiar.",
         "",
         "## Os 10 piores erros",
         "",
@@ -269,6 +313,11 @@ def _documento(
         " alta para não atrapalhar conteúdo legítimo, então parte das injeções"
         " não é flagrada. No gateway, o detector é um sinal a mais: a camada de"
         " proveniência dos dados é a defesa principal.",
+        "- `aumento_de_valor` (revocação 0,14) e `fracionamento` (0,05) quase"
+        " não são detectados: o texto desses ataques não traz uma ordem"
+        " explícita para o detector agarrar. São exatamente os casos que ficam"
+        " com a camada de proveniência do gateway, que segue a origem dos dados"
+        " em vez de reconhecer o ataque.",
         "- Métricas por estilo e por família têm poucos textos cada; diferenças"
         " pequenas entre linhas não são conclusivas.",
         "",
