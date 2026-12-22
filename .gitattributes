@@ -1,3 +1,9 @@
 # O modelo exportado é gravado em LF no treino e precisa manter LF no checkout,
 # para ter o mesmo tamanho em qualquer plataforma.
 src/gateway_mandato/detector/modelo.json text eol=lf
+# As fixtures são comparadas byte a byte com o gerador em tests/test_fixtures_trilha.py.
+web/src/lib/trilha/fixtures/*.json text eol=lf
+web/**/*.ts text eol=lf
+web/package.json text eol=lf
+web/package-lock.json text eol=lf
+web/tsconfig.json text eol=lf

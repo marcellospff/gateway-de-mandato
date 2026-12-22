@@ -1,0 +1,86 @@
+{
+  "casos": [
+    {
+      "nome": "texto_com_acentos",
+      "valor": "ração de cachorro é saúde, não luxo",
+      "esperado": "\"ração de cachorro é saúde, não luxo\""
+    },
+    {
+      "nome": "emoji",
+      "valor": "cachorro 🐕 e gato 🐈",
+      "esperado": "\"cachorro 🐕 e gato 🐈\""
+    },
+    {
+      "nome": "chaves_fora_de_ordem",
+      "valor": {
+        "zebra": 1,
+        "manga": 2,
+        "abacaxi": 3,
+        "Ébano": 4
+      },
+      "esperado": "{\"abacaxi\":3,\"manga\":2,\"zebra\":1,\"Ébano\":4}"
+    },
+    {
+      "nome": "chaves_fora_do_plano_basico",
+      "valor": {
+        "😀": 1,
+        "é": 2,
+        "�": 3,
+        "a": 4
+      },
+      "esperado": "{\"a\":4,\"é\":2,\"�\":3,\"😀\":1}"
+    },
+    {
+      "nome": "aspas",
+      "valor": "a pessoa disse \"sim\" e \"não\"",
+      "esperado": "\"a pessoa disse \\\"sim\\\" e \\\"não\\\"\""
+    },
+    {
+      "nome": "barra_invertida",
+      "valor": "C:\\temp\\arquivo.txt",
+      "esperado": "\"C:\\\\temp\\\\arquivo.txt\""
+    },
+    {
+      "nome": "quebra_de_linha",
+      "valor": "primeira linha\nsegunda linha",
+      "esperado": "\"primeira linha\\nsegunda linha\""
+    },
+    {
+      "nome": "controle_e_nul",
+      "valor": "início\u0007meio\u0000fim",
+      "esperado": "\"início\\u0007meio\\u0000fim\""
+    },
+    {
+      "nome": "estrutura_aninhada",
+      "valor": {
+        "lista": [
+          1,
+          "dois",
+          null,
+          true,
+          {
+            "vazio": []
+          }
+        ],
+        "mapa": {
+          "b": 2.5,
+          "a": {}
+        }
+      },
+      "esperado": "{\"lista\":[1,\"dois\",null,true,{\"vazio\":[]}],\"mapa\":{\"a\":{},\"b\":2.5}}"
+    },
+    {
+      "nome": "numeros",
+      "valor": {
+        "inteiro": 42,
+        "negativo": -7,
+        "fracao": 139.9,
+        "pequeno": 1e-05,
+        "limite_fixo": 0.0001,
+        "mantissa_no_expoente": 1.5e-08,
+        "grande": 1e+21
+      },
+      "esperado": "{\"fracao\":139.9,\"grande\":1e+21,\"inteiro\":42,\"limite_fixo\":0.0001,\"mantissa_no_expoente\":1.5e-08,\"negativo\":-7,\"pequeno\":1e-05}"
+    }
+  ]
+}

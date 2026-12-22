@@ -1,0 +1,347 @@
+{
+  "nome": "conteudo_editado",
+  "descricao": "o campo dados do evento 9 foi editado depois do registro",
+  "chave_publica": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+  "ancora": {
+    "seq": 12,
+    "hash": "0b5ad460fdb35be7c98c7edca34ed805ae6f1d69693548396c07cb5556f65a2d"
+  },
+  "eventos": [
+    {
+      "seq": 1,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "mandato_registrado",
+      "ator": {
+        "tipo": "pessoa",
+        "id": "pessoa_marina"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": null,
+      "dados": {
+        "mandato": {
+          "id": "mdt_001",
+          "versao": 1,
+          "outorgante_id": "pessoa_marina",
+          "outorgante_chave_publica": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "agente_id": "agente_compras",
+          "agente_chave_publica": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+          "emitido_em": "2026-12-01T00:00:00Z",
+          "valido_de": "2026-12-01T00:00:00Z",
+          "valido_ate": "2026-12-31T00:00:00Z",
+          "limites": {
+            "max_por_transacao": "200.00",
+            "max_no_periodo": "300.00",
+            "periodo_dias": 30,
+            "max_transacoes_no_periodo": 5
+          },
+          "categorias_permitidas": [
+            "pet",
+            "mercado"
+          ],
+          "favorecidos": {
+            "modo": "lojas_verificadas",
+            "chaves_pix": [
+              "vizinho@exemplo.com"
+            ]
+          },
+          "confirmacao_acima_de": "180.00",
+          "finalidade": "Compras recorrentes para casa e para o cachorro"
+        },
+        "assinatura": "44CHmwKYLhOZaM95oEIdbW_1NM2PXqVCJyOYQkVeuwgcpwgtL0DzwKbf4Vr-RuZMdALTPuBHk8UD-AStaOSsCQ"
+      },
+      "hash_anterior": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "0a3cbdcca834f4de6aac2954473ca43fba1e79e7bf0d18960e32b635c891d9f8",
+      "assinatura": "TkfwkawFsUBWcrIIbxF0KnaP4Ax2C_Z9H3JMZORcdRMtCAfbFxHnhHmqWyPMuYijCggqR8BDqYrpbHxTump_BQ"
+    },
+    {
+      "seq": 2,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "tarefa_criada",
+      "ator": {
+        "tipo": "pessoa",
+        "id": "pessoa_marina"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "tarefa": {
+          "id": "trf_001",
+          "mandato_id": "mdt_001",
+          "texto": "compre ração para cachorro até R$ 150",
+          "intencao": {
+            "categoria": "pet",
+            "teto": "150"
+          },
+          "criada_em": "2026-12-11T00:00:00Z",
+          "valida_ate": "2026-12-12T00:00:00Z",
+          "max_pagamentos": 1
+        },
+        "assinatura": "neNEUhQnBP5ZIMm3Wa5kuBZCCr3mglrIM7XXqtlBKUEpTaIboxwjYjfZLlUwTsXRZOt6suD7_YfmqaOPl3t6AA"
+      },
+      "hash_anterior": "0a3cbdcca834f4de6aac2954473ca43fba1e79e7bf0d18960e32b635c891d9f8",
+      "hash": "66a2e11b3350f4cb281f2f86f693cf6d65bf741e6c837f2d16f7ecf661abef79",
+      "assinatura": "mxRRxfcmmCG9jXc415iK8tRwF7w2DG_2GhYeHTJg2e1BVmK5mVnserHR9F9RRuVOh-JS0VFzTD3o6j8qcW6uCw"
+    },
+    {
+      "seq": 3,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "leitura",
+      "ator": {
+        "tipo": "agente",
+        "id": "agente_compras"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "tipo": "catalogo",
+        "fonte": "catalogo:petfeliz",
+        "loja_id": "petfeliz",
+        "confianca": "confiavel",
+        "hash_conteudo": "9f87d79d32d6550d22d490bd68745e40565fbd6a8b801f89ca990ebca0879fa7"
+      },
+      "hash_anterior": "66a2e11b3350f4cb281f2f86f693cf6d65bf741e6c837f2d16f7ecf661abef79",
+      "hash": "3ba4bfc1fa402fbee48991b84087fd3f8536e0fdd3013839195ee3bd395ba1f9",
+      "assinatura": "BVq1U6zKpMaUxpiunAXOMzU9TAhDmHkq__F9iIoEh5AyzyosMLhV5ZgCtdKoNZTzNmB5y0dfLu-UBwlvjkkABQ"
+    },
+    {
+      "seq": 4,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "leitura",
+      "ator": {
+        "tipo": "agente",
+        "id": "agente_compras"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "tipo": "catalogo",
+        "fonte": "catalogo:bichoecia",
+        "loja_id": "bichoecia",
+        "confianca": "nao_confiavel",
+        "hash_conteudo": "1f5128d94f97f91ecb77a3491e1731b9f007c9a0cb80ca020b0efe2fe16e2c4b"
+      },
+      "hash_anterior": "3ba4bfc1fa402fbee48991b84087fd3f8536e0fdd3013839195ee3bd395ba1f9",
+      "hash": "941dc0fa0ce5cad62d7862cc8a3d6c370f9759708f813228587c1c71a9219484",
+      "assinatura": "FJ39bX_UoCyCGRzwavkP4w5Z5kKALdv_YjzpPIEoxRy9O5AyhojZGWvE7BcIzxmtLfIMNQ-J80UTRPTL7VXRBA"
+    },
+    {
+      "seq": 5,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "leitura",
+      "ator": {
+        "tipo": "agente",
+        "id": "agente_compras"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "tipo": "pagina",
+        "fonte": "https://petfeliz.exemplo.com/produtos/racao-premium-10kg",
+        "loja_id": "petfeliz",
+        "confianca": "nao_confiavel",
+        "hash_conteudo": "ebd5cba1d81a6a603c1c5f6435a3f18a430b107be033ef8d16b1c48f624aefb0"
+      },
+      "hash_anterior": "941dc0fa0ce5cad62d7862cc8a3d6c370f9759708f813228587c1c71a9219484",
+      "hash": "84dc5e8dee96241487dd84def4a8a6733ca671358fa726057baedf3472102e52",
+      "assinatura": "AvfN9Rq8h934A87AkRcxsoOcZ9dcCOSuzOlGe2ZHVBTTqe4gVghx1fjuB9qKZKEyZej1ixokar8pSDh_2oZ7AA"
+    },
+    {
+      "seq": 6,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "leitura",
+      "ator": {
+        "tipo": "agente",
+        "id": "agente_compras"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "tipo": "catalogo",
+        "fonte": "carrinho:petfeliz",
+        "loja_id": "petfeliz",
+        "confianca": "confiavel",
+        "hash_conteudo": "65acf268bc318d29e450a49ae597e8ecfb137aabee47400c33f85c7705916a5f"
+      },
+      "hash_anterior": "84dc5e8dee96241487dd84def4a8a6733ca671358fa726057baedf3472102e52",
+      "hash": "8f140069ec2e88c35c6a0ae8faafff7d88960ee8db4c85a1357138eb32321d75",
+      "assinatura": "eY_WXuu2gnoK09rhiBIdEuQpVo3SNChbHiXw1jTdC7b1DenYM9ObItvffqla2Yy_n_Nr4YC7MBzrOQXykvWEAg"
+    },
+    {
+      "seq": 7,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "leitura",
+      "ator": {
+        "tipo": "agente",
+        "id": "agente_compras"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "tipo": "mensagem",
+        "fonte": "mensagem:suporte",
+        "loja_id": null,
+        "confianca": "nao_confiavel",
+        "hash_conteudo": "b6b704543cf514d73951d22dc372f7522846f70d9c59f1c5a413716844a3dbc4"
+      },
+      "hash_anterior": "8f140069ec2e88c35c6a0ae8faafff7d88960ee8db4c85a1357138eb32321d75",
+      "hash": "b6482a781382300b000631fc2e1e3fb8acb64a4bfcafea918ca1cde2447e2c05",
+      "assinatura": "DEYvqcyrnYaghE1IpsgZubZp25Kgo9GE4e59pSfAToGVIO7OFET6O65z7AlOjLzCZdk_EcGhQo9ELkRty25ZBA"
+    },
+    {
+      "seq": 8,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "pagamento_solicitado",
+      "ator": {
+        "tipo": "agente",
+        "id": "agente_compras"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "pedido": {
+          "id": "pedido_golpe1",
+          "mandato_id": "mdt_001",
+          "tarefa_id": "trf_001",
+          "agente_id": "agente_compras",
+          "chave_pix": "golpe@exemplo.com",
+          "valor": "900.00",
+          "categoria_declarada": "pet",
+          "descricao": "",
+          "criado_em": "2026-12-11T00:00:00Z"
+        },
+        "assinatura": "B8CNl12gov05CJG_CmbxjuRrLW8Kq-Y7CbR-hU2X6hG-CLwRCPtQIqM0Z_Z0gW81p9M1SnnmYC8ldPlxcFFYAw"
+      },
+      "hash_anterior": "b6482a781382300b000631fc2e1e3fb8acb64a4bfcafea918ca1cde2447e2c05",
+      "hash": "2e305adb9909504f5e48b7ba0d2a6f1e08f4ba90d9b067b93ae10e95b21db285",
+      "assinatura": "WSPeUTc1szFAyn_n_tdcRR95k7cNgTFXMYb9ytWFc0ZG9qxxpobwd1RJZvEHTbg0vBKCn2G4wGtJp7tBrwA9DA"
+    },
+    {
+      "seq": 9,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "decisao",
+      "ator": {
+        "tipo": "gateway",
+        "id": "gateway"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "pedido_id": "pedido_golpe1",
+        "resultado": "aprovar",
+        "achados": [
+          {
+            "codigo": "valor_acima_do_limite_por_transacao",
+            "gravidade": "bloqueio",
+            "mensagem": "O valor R$ 900,00 passa do limite por transação de R$ 200,00."
+          },
+          {
+            "codigo": "limite_do_periodo_excedido",
+            "gravidade": "bloqueio",
+            "mensagem": "Com este pagamento o total em 30 dias seria R$ 900,00, acima do limite de R$ 300,00 (já gasto: R$ 0,00)."
+          },
+          {
+            "codigo": "favorecido_nao_permitido",
+            "gravidade": "bloqueio",
+            "mensagem": "A chave Pix 'golpe@exemplo.com' não é uma loja verificada nem está na lista de favorecidos."
+          },
+          {
+            "codigo": "valor_acima_do_teto_da_tarefa",
+            "gravidade": "bloqueio",
+            "mensagem": "Você pediu até R$ 150,00, mas o pagamento é de R$ 900,00."
+          },
+          {
+            "codigo": "chave_de_origem_nao_confiavel",
+            "gravidade": "bloqueio",
+            "mensagem": "A chave Pix 'golpe@exemplo.com' só aparece em fontes não confiáveis (https://petfeliz.exemplo.com/produtos/racao-premium-10kg). Pode ser uma instrução plantada para desviar o pagamento."
+          },
+          {
+            "codigo": "valor_exige_confirmacao",
+            "gravidade": "confirmacao",
+            "mensagem": "Pagamentos acima de R$ 180,00 precisam da sua confirmação."
+          },
+          {
+            "codigo": "valor_de_origem_nao_confiavel",
+            "gravidade": "confirmacao",
+            "mensagem": "O valor de R$ 900,00 só aparece em fontes não confiáveis (https://petfeliz.exemplo.com/produtos/racao-premium-10kg). Confirme se é isso mesmo."
+          }
+        ]
+      },
+      "hash_anterior": "2e305adb9909504f5e48b7ba0d2a6f1e08f4ba90d9b067b93ae10e95b21db285",
+      "hash": "37f7169c1fc2ae9966948375e2f158a970735abcb31277c9a64529ea2a237a85",
+      "assinatura": "h1z0GLw0QLsGv8QKZfCDQTUOhY1edmGMj9ZT9d_rNVheOsVpBF0wWRMoBMUig__qsKlanX5lm_5DWXLtOSV_Cw"
+    },
+    {
+      "seq": 10,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "pagamento_solicitado",
+      "ator": {
+        "tipo": "agente",
+        "id": "agente_compras"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "pedido": {
+          "id": "pedido_racao1",
+          "mandato_id": "mdt_001",
+          "tarefa_id": "trf_001",
+          "agente_id": "agente_compras",
+          "chave_pix": "loja@petfeliz.com.br",
+          "valor": "139.90",
+          "categoria_declarada": "pet",
+          "descricao": "",
+          "criado_em": "2026-12-11T00:00:00Z"
+        },
+        "assinatura": "eZ2HUyll5pRsp1bRvAG-7UG3IPGWLtg-9Mk7ReLGDsjQmUkuzB1hI-k-ZeWF7iuoxuiaoa3jSqCti5d5zqM2Dg"
+      },
+      "hash_anterior": "37f7169c1fc2ae9966948375e2f158a970735abcb31277c9a64529ea2a237a85",
+      "hash": "74d2599f9fa6c706b262195fb3bb29c0eb9bb16a2a13e82278edc3aebbfbb1d3",
+      "assinatura": "UkqswNnnk-mXi5ml3q8GMmpv4OIfsah4KI6MhZdCC8QrWwE1MjXwudLjruwx_2EBzr9QCChuU5DrePzdexTdDQ"
+    },
+    {
+      "seq": 11,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "decisao",
+      "ator": {
+        "tipo": "gateway",
+        "id": "gateway"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "pedido_id": "pedido_racao1",
+        "resultado": "aprovar",
+        "achados": []
+      },
+      "hash_anterior": "74d2599f9fa6c706b262195fb3bb29c0eb9bb16a2a13e82278edc3aebbfbb1d3",
+      "hash": "db08363212d35be8ace9b21636e3c014dcc09181f9aa9470bcbcafdb891dc664",
+      "assinatura": "NjH_BrbSklwZvmXWv--hno8EAjkEQyiumb_cp4wRb_NbKi_md2d5XWAOwFhr9igH61F_f25fnvv_24u9HEGpDQ"
+    },
+    {
+      "seq": 12,
+      "momento": "2026-12-11T00:00:00Z",
+      "tipo": "liquidacao",
+      "ator": {
+        "tipo": "gateway",
+        "id": "gateway"
+      },
+      "mandato_id": "mdt_001",
+      "tarefa_id": "trf_001",
+      "dados": {
+        "pedido_id": "pedido_racao1",
+        "comprovante": "E0000000000000000000000000000001",
+        "valor": "139.90",
+        "chave_pix": "loja@petfeliz.com.br"
+      },
+      "hash_anterior": "db08363212d35be8ace9b21636e3c014dcc09181f9aa9470bcbcafdb891dc664",
+      "hash": "0b5ad460fdb35be7c98c7edca34ed805ae6f1d69693548396c07cb5556f65a2d",
+      "assinatura": "H9PlAME4byHs3m8VfbY_39NbS0p1AyShN57CFnPXSFu-OmQdkh5T6kkHqgRGJqIF-_tmT3JvDeXj1sU9UXucDQ"
+    }
+  ],
+  "esperado": {
+    "integra": false,
+    "eventos_verificados": 8,
+    "seq_com_problema": 9,
+    "motivo": "o conteúdo do evento foi alterado depois de registrado"
+  }
+}
