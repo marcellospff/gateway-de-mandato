@@ -14,7 +14,9 @@ export function politicaDeConteudo(nonce: string, desenvolvimento: boolean): str
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${desenvolvimento ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self' 'nonce-${nonce}'${desenvolvimento ? " 'unsafe-inline'" : ""}`,
+    // Em desenvolvimento, o Next injeta estilos sem nonce; e, havendo nonce na regra, o
+    // navegador ignora 'unsafe-inline'. Por isso o nonce só entra em produção.
+    desenvolvimento ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
