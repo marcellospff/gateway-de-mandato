@@ -22,7 +22,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from gateway_mandato import __version__
 from gateway_mandato.cripto import ParDeChaves
-from gateway_mandato.favorecidos import DiretorioEmMemoria, Favorecido
 from gateway_mandato.mandato import Categoria, MandatoAssinado
 from gateway_mandato.pedido import PedidoAssinado
 from gateway_mandato.politica import Resultado
@@ -33,6 +32,7 @@ from gateway_mandato.servico import (
     NaoEncontrado,
     RegistroDoPedido,
 )
+from gateway_mandato.simulador.diretorio import DiretorioSimulado
 from gateway_mandato.tarefa import TarefaAssinada, extrair_intencao
 from gateway_mandato.trilha import ArmazenamentoEmMemoria, Trilha
 
@@ -115,16 +115,9 @@ class RespostaDaTrilha(BaseModel):
 # ---------------------------------------------------------------------------- mundo padrão
 
 
-def diretorio_de_demonstracao() -> DiretorioEmMemoria:
-    """Favorecidos da cena de referência. Será substituído pelo simulador de Pix."""
-    return DiretorioEmMemoria(
-        [
-            Favorecido("loja@petfeliz.com.br", "Pet Feliz", True, Categoria.PET),
-            Favorecido("caixa@mercadobom.com.br", "Mercado Bom", True, Categoria.MERCADO),
-            Favorecido("vendas@farmaciasaude.com.br", "Farmácia Saúde", True, Categoria.FARMACIA),
-            Favorecido("golpe@exemplo.com", "Recebedor desconhecido", False),
-        ]
-    )
+def diretorio_de_demonstracao() -> DiretorioSimulado:
+    """Favorecidos da cena de referência, carregados do mundo simulado."""
+    return DiretorioSimulado()
 
 
 def criar_gateway() -> Gateway:
