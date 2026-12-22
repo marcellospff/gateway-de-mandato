@@ -41,8 +41,11 @@ class CodigoAchado(StrEnum):
     AGENTE_NAO_AUTORIZADO = "agente_nao_autorizado"
     ASSINATURA_DO_AGENTE_INVALIDA = "assinatura_do_agente_invalida"
     PEDIDO_REPETIDO = "pedido_repetido"
+    PEDIDO_FORA_DO_PRAZO = "pedido_fora_do_prazo"
     # Favorecido
     CHAVE_PIX_DESCONHECIDA = "chave_pix_desconhecida"
+    # Gateway
+    ERRO_INTERNO = "erro_interno"
 
 
 @dataclass(frozen=True)

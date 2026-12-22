@@ -1,0 +1,415 @@
+"""Serviço do gateway: o ponto único por onde todo pagamento de agente passa.
+
+Junta as peças: chaves confiáveis das pessoas, mandatos assinados, tarefas assinadas, pedidos
+assinados pelo agente, diretório de chaves Pix, regras, política de decisão, liquidação e
+trilha auditável. Cada passo relevante vira um evento na trilha.
+
+O serviço guarda o estado em memória. Isso basta para testes, para a API local e para a demo
+pública, em que cada sessão monta o próprio mundo do zero.
+"""
+
+from __future__ import annotations
+
+import secrets
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+from typing import Any, Protocol
+
+from gateway_mandato.achados import Achado, CodigoAchado, Gravidade
+from gateway_mandato.cripto import canonico, verificar_assinatura
+from gateway_mandato.favorecidos import DiretorioDeChaves
+from gateway_mandato.mandato import Mandato, MandatoAssinado
+from gateway_mandato.pedido import PedidoAssinado, PedidoDePagamento
+from gateway_mandato.politica import Decisao, Resultado, decidir
+from gateway_mandato.regras import FatosDoPagamento, PagamentoAnterior, avaliar_regras
+from gateway_mandato.tarefa import Tarefa, TarefaAssinada, avaliar_tarefa
+from gateway_mandato.trilha import Ator, TipoAtor, TipoEvento, Trilha
+
+GATEWAY = Ator(tipo=TipoAtor.GATEWAY, id="gateway")
+
+
+def agora_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+# Mensagens que a pessoa assina para agir. São públicas para que qualquer cliente (app,
+# painel, testes) consiga montar exatamente os mesmos bytes.
+
+
+def mensagem_de_revogacao(mandato_id: str) -> bytes:
+    return canonico({"acao": "revogar_mandato", "mandato_id": mandato_id})
+
+
+def mensagem_de_confirmacao(pedido_id: str, aprovar: bool) -> bytes:
+    return canonico({"acao": "confirmar_pagamento", "pedido_id": pedido_id, "aprovar": aprovar})
+
+
+class ErroDoGateway(Exception):
+    """Operação recusada antes de qualquer pagamento (cadastro inválido, pedido inexistente)."""
+
+
+class Liquidante(Protocol):
+    def liquidar(self, pedido: PedidoDePagamento) -> str:
+        """Executa a transferência e devolve o identificador do comprovante."""
+        ...
+
+
+class LiquidanteDeTeste:
+    """Registra as liquidações sem mover nada. O simulador de Pix vai substituí-lo."""
+
+    def __init__(self) -> None:
+        self.liquidados: list[PedidoDePagamento] = []
+
+    def liquidar(self, pedido: PedidoDePagamento) -> str:
+        self.liquidados.append(pedido)
+        return "E" + secrets.token_hex(16)[:31].upper()
+
+
+class EstadoPedido(StrEnum):
+    LIQUIDADO = "liquidado"
+    PENDENTE_DE_CONFIRMACAO = "pendente_de_confirmacao"
+    BLOQUEADO = "bloqueado"
+    RECUSADO_PELA_PESSOA = "recusado_pela_pessoa"
+    EXPIRADO = "expirado"
+
+
+@dataclass
+class RegistroDoPedido:
+    pedido: PedidoDePagamento
+    decisao: Decisao
+    estado: EstadoPedido
+    comprovante: str | None = None
+    expira_em: datetime | None = None
+
+
+@dataclass
+class _EstadoDoMandato:
+    assinado: MandatoAssinado
+    revogado: bool = False
+    pedidos: list[RegistroDoPedido] = field(default_factory=list)
+
+    @property
+    def mandato(self) -> Mandato:
+        return self.assinado.mandato
+
+
+def _achado(codigo: CodigoAchado, mensagem: str) -> Achado:
+    return Achado(codigo, Gravidade.BLOQUEIO, mensagem)
+
+
+def _achados_em_dados(achados: tuple[Achado, ...]) -> list[dict[str, str]]:
+    return [
+        {"codigo": a.codigo.value, "gravidade": a.gravidade.value, "mensagem": a.mensagem}
+        for a in achados
+    ]
+
+
+class Gateway:
+    def __init__(
+        self,
+        trilha: Trilha,
+        diretorio: DiretorioDeChaves,
+        liquidante: Liquidante | None = None,
+        relogio: Callable[[], datetime] = agora_utc,
+        validade_do_pedido: timedelta = timedelta(minutes=5),
+        prazo_de_confirmacao: timedelta = timedelta(minutes=10),
+    ) -> None:
+        self.trilha = trilha
+        self._diretorio = diretorio
+        self._liquidante = liquidante or LiquidanteDeTeste()
+        self._relogio = relogio
+        self._validade_do_pedido = validade_do_pedido
+        self._prazo_de_confirmacao = prazo_de_confirmacao
+        self._chaves_das_pessoas: dict[str, str] = {}
+        self._mandatos: dict[str, _EstadoDoMandato] = {}
+        self._tarefas: dict[str, Tarefa] = {}
+        self._pedidos: dict[str, RegistroDoPedido] = {}
+
+    # ------------------------------------------------------------------ cadastro
+
+    def registrar_pessoa(self, pessoa_id: str, chave_publica: str) -> None:
+        """Cadastra a chave confiável da pessoa.
+
+        Na vida real essa chave viria do banco, depois da verificação de identidade (KYC).
+        """
+        atual = self._chaves_das_pessoas.get(pessoa_id)
+        if atual is not None and atual != chave_publica:
+            raise ErroDoGateway("esta pessoa já tem outra chave cadastrada")
+        self._chaves_das_pessoas[pessoa_id] = chave_publica
+
+    def registrar_mandato(self, assinado: MandatoAssinado) -> None:
+        mandato = assinado.mandato
+        chave = self._chaves_das_pessoas.get(mandato.outorgante_id)
+        if chave is None:
+            raise ErroDoGateway("pessoa outorgante não cadastrada")
+        if not assinado.assinatura_valida(chave):
+            raise ErroDoGateway("assinatura do mandato inválida")
+        if mandato.id in self._mandatos:
+            raise ErroDoGateway("já existe um mandato com este identificador")
+        self._mandatos[mandato.id] = _EstadoDoMandato(assinado)
+        self.trilha.registrar(
+            TipoEvento.MANDATO_REGISTRADO,
+            Ator(tipo=TipoAtor.PESSOA, id=mandato.outorgante_id),
+            self._relogio(),
+            mandato_id=mandato.id,
+            dados={"mandato": mandato.model_dump(mode="json"), "assinatura": assinado.assinatura},
+        )
+
+    def revogar_mandato(self, mandato_id: str, assinatura: str) -> None:
+        estado = self._estado_do_mandato(mandato_id)
+        chave = self._chaves_das_pessoas[estado.mandato.outorgante_id]
+        if not verificar_assinatura(chave, mensagem_de_revogacao(mandato_id), assinatura):
+            raise ErroDoGateway("assinatura da revogação inválida")
+        estado.revogado = True
+        self.trilha.registrar(
+            TipoEvento.MANDATO_REVOGADO,
+            Ator(tipo=TipoAtor.PESSOA, id=estado.mandato.outorgante_id),
+            self._relogio(),
+            mandato_id=mandato_id,
+            dados={"assinatura": assinatura},
+        )
+
+    def registrar_tarefa(self, assinada: TarefaAssinada) -> None:
+        tarefa = assinada.tarefa
+        estado = self._estado_do_mandato(tarefa.mandato_id)
+        chave = self._chaves_das_pessoas[estado.mandato.outorgante_id]
+        if not assinada.assinatura_valida(chave):
+            raise ErroDoGateway("assinatura da tarefa inválida")
+        if tarefa.id in self._tarefas:
+            raise ErroDoGateway("já existe uma tarefa com este identificador")
+        self._tarefas[tarefa.id] = tarefa
+        self.trilha.registrar(
+            TipoEvento.TAREFA_CRIADA,
+            Ator(tipo=TipoAtor.PESSOA, id=estado.mandato.outorgante_id),
+            self._relogio(),
+            mandato_id=tarefa.mandato_id,
+            tarefa_id=tarefa.id,
+            dados={"tarefa": tarefa.model_dump(mode="json"), "assinatura": assinada.assinatura},
+        )
+
+    # ------------------------------------------------------------------ pagamentos
+
+    def solicitar_pagamento(self, assinado: PedidoAssinado) -> RegistroDoPedido:
+        pedido = assinado.pedido
+        agora = self._relogio()
+        self.trilha.registrar(
+            TipoEvento.PAGAMENTO_SOLICITADO,
+            Ator(tipo=TipoAtor.AGENTE, id=pedido.agente_id),
+            agora,
+            mandato_id=pedido.mandato_id,
+            tarefa_id=pedido.tarefa_id,
+            dados={"pedido": pedido.model_dump(mode="json"), "assinatura": assinado.assinatura},
+        )
+
+        if pedido.id in self._pedidos:
+            # Não sobrescreve o registro original: só responde que é repetido.
+            decisao = decidir(
+                [_achado(CodigoAchado.PEDIDO_REPETIDO, "Este pedido já foi enviado.")]
+            )
+            self._registrar_decisao(pedido, decisao, agora)
+            return RegistroDoPedido(pedido, decisao, EstadoPedido.BLOQUEADO)
+
+        try:
+            achados = self._avaliar(assinado, agora)
+        except Exception:  # falhar fechado: qualquer erro inesperado bloqueia
+            achados = [_achado(CodigoAchado.ERRO_INTERNO, "Erro interno ao avaliar o pedido.")]
+        decisao = decidir(achados)
+        self._registrar_decisao(pedido, decisao, agora)
+
+        registro = RegistroDoPedido(pedido, decisao, EstadoPedido.BLOQUEADO)
+        if decisao.resultado is Resultado.APROVAR:
+            self._liquidar(registro, agora)
+        elif decisao.resultado is Resultado.CONFIRMAR:
+            registro.estado = EstadoPedido.PENDENTE_DE_CONFIRMACAO
+            registro.expira_em = agora + self._prazo_de_confirmacao
+
+        self._pedidos[pedido.id] = registro
+        if pedido.mandato_id in self._mandatos:
+            self._mandatos[pedido.mandato_id].pedidos.append(registro)
+        return registro
+
+    def confirmar_pagamento(
+        self, pedido_id: str, aprovar: bool, assinatura: str
+    ) -> RegistroDoPedido:
+        registro = self._pedidos.get(pedido_id)
+        if registro is None:
+            raise ErroDoGateway("pedido não encontrado")
+        if registro.estado is not EstadoPedido.PENDENTE_DE_CONFIRMACAO:
+            raise ErroDoGateway(f"o pedido não está aguardando confirmação ({registro.estado})")
+        estado = self._estado_do_mandato(registro.pedido.mandato_id)
+        pessoa = estado.mandato.outorgante_id
+        chave = self._chaves_das_pessoas[pessoa]
+        if not verificar_assinatura(chave, mensagem_de_confirmacao(pedido_id, aprovar), assinatura):
+            raise ErroDoGateway("assinatura da confirmação inválida")
+
+        agora = self._relogio()
+        self.trilha.registrar(
+            TipoEvento.CONFIRMACAO_DA_PESSOA,
+            Ator(tipo=TipoAtor.PESSOA, id=pessoa),
+            agora,
+            mandato_id=registro.pedido.mandato_id,
+            tarefa_id=registro.pedido.tarefa_id,
+            dados={"pedido_id": pedido_id, "aprovar": aprovar, "assinatura": assinatura},
+        )
+
+        if registro.expira_em is not None and agora >= registro.expira_em:
+            registro.estado = EstadoPedido.EXPIRADO
+            return registro
+        if not aprovar:
+            registro.estado = EstadoPedido.RECUSADO_PELA_PESSOA
+            return registro
+
+        # Reavalia as regras duras: algo pode ter mudado desde o pedido (outro pagamento,
+        # revogação, fim da tarefa). A confirmação da pessoa só dispensa os achados de
+        # confirmação, nunca os de bloqueio.
+        achados = self._reavaliar_na_confirmacao(registro, agora)
+        bloqueios = [a for a in achados if a.gravidade is Gravidade.BLOQUEIO]
+        if bloqueios:
+            registro.decisao = decidir(bloqueios)
+            registro.estado = EstadoPedido.BLOQUEADO
+            self._registrar_decisao(registro.pedido, registro.decisao, agora)
+            return registro
+
+        registro.decisao = Decisao(Resultado.APROVAR, registro.decisao.achados)
+        self._registrar_decisao(registro.pedido, registro.decisao, agora)
+        self._liquidar(registro, agora)
+        return registro
+
+    def pedido(self, pedido_id: str) -> RegistroDoPedido | None:
+        return self._pedidos.get(pedido_id)
+
+    # ------------------------------------------------------------------ internos
+
+    def _estado_do_mandato(self, mandato_id: str) -> _EstadoDoMandato:
+        estado = self._mandatos.get(mandato_id)
+        if estado is None:
+            raise ErroDoGateway("mandato não encontrado")
+        return estado
+
+    def _reavaliar_na_confirmacao(self, registro: RegistroDoPedido, agora: datetime) -> list[Achado]:
+        """Reavaliação na confirmação, desconsiderando o próprio pedido pendente."""
+        estado = self._mandatos[registro.pedido.mandato_id]
+        estado.pedidos.remove(registro)
+        try:
+            return self._avaliar_pedido(registro.pedido, agora)
+        finally:
+            estado.pedidos.append(registro)
+
+    def _avaliar(self, assinado: PedidoAssinado, agora: datetime) -> list[Achado]:
+        pedido = assinado.pedido
+        estado = self._mandatos.get(pedido.mandato_id)
+        if estado is None:
+            return [_achado(CodigoAchado.MANDATO_DESCONHECIDO, "O mandato informado não existe.")]
+        mandato = estado.mandato
+
+        achados: list[Achado] = []
+        if pedido.agente_id != mandato.agente_id:
+            achados.append(
+                _achado(
+                    CodigoAchado.AGENTE_NAO_AUTORIZADO,
+                    f"O agente '{pedido.agente_id}' não é o agente autorizado neste mandato.",
+                )
+            )
+        if not assinado.assinatura_valida(mandato.agente_chave_publica):
+            achados.append(
+                _achado(
+                    CodigoAchado.ASSINATURA_DO_AGENTE_INVALIDA,
+                    "A assinatura do pedido não confere com a chave do agente autorizado.",
+                )
+            )
+        if abs(agora - pedido.criado_em) > self._validade_do_pedido:
+            achados.append(
+                _achado(
+                    CodigoAchado.PEDIDO_FORA_DO_PRAZO,
+                    "O pedido foi criado longe demais do momento atual "
+                    "(possível reenvio de um pedido antigo).",
+                )
+            )
+        return achados + self._avaliar_pedido(pedido, agora)
+
+    def _avaliar_pedido(self, pedido: PedidoDePagamento, agora: datetime) -> list[Achado]:
+        estado = self._mandatos[pedido.mandato_id]
+        mandato = estado.mandato
+        achados: list[Achado] = []
+
+        if estado.revogado:
+            achados.append(_achado(CodigoAchado.MANDATO_REVOGADO, "O mandato foi revogado."))
+
+        favorecido = self._diretorio.resolver(pedido.chave_pix)
+        if favorecido is None:
+            achados.append(
+                _achado(
+                    CodigoAchado.CHAVE_PIX_DESCONHECIDA,
+                    f"A chave Pix '{pedido.chave_pix}' não existe no diretório.",
+                )
+            )
+            categoria = pedido.categoria_declarada
+            verificado = False
+        else:
+            # Para lojas, a categoria vem do cadastro da loja, não do que o agente declarou.
+            categoria = favorecido.categoria or pedido.categoria_declarada
+            verificado = favorecido.loja_verificada
+
+        ativos = [
+            r
+            for r in estado.pedidos
+            if r.estado in (EstadoPedido.LIQUIDADO, EstadoPedido.PENDENTE_DE_CONFIRMACAO)
+        ]
+        historico = [
+            PagamentoAnterior(r.pedido.valor, r.pedido.criado_em, r.pedido.chave_pix)
+            for r in ativos
+        ]
+        fatos = FatosDoPagamento(
+            valor=pedido.valor,
+            categoria=categoria,
+            chave_pix=pedido.chave_pix,
+            favorecido_verificado=verificado,
+            momento=agora,
+        )
+        achados += avaliar_regras(mandato, fatos, historico)
+
+        tarefa = self._tarefas.get(pedido.tarefa_id)
+        if tarefa is None:
+            achados.append(
+                _achado(CodigoAchado.TAREFA_DESCONHECIDA, "A tarefa informada não existe.")
+            )
+        else:
+            da_tarefa = sum(1 for r in ativos if r.pedido.tarefa_id == tarefa.id)
+            achados += avaliar_tarefa(tarefa, mandato.id, pedido.valor, categoria, agora, da_tarefa)
+        return achados
+
+    def _registrar_decisao(
+        self, pedido: PedidoDePagamento, decisao: Decisao, agora: datetime
+    ) -> None:
+        dados: dict[str, Any] = {
+            "pedido_id": pedido.id,
+            "resultado": decisao.resultado.value,
+            "achados": _achados_em_dados(decisao.achados),
+        }
+        self.trilha.registrar(
+            TipoEvento.DECISAO,
+            GATEWAY,
+            agora,
+            mandato_id=pedido.mandato_id,
+            tarefa_id=pedido.tarefa_id,
+            dados=dados,
+        )
+
+    def _liquidar(self, registro: RegistroDoPedido, agora: datetime) -> None:
+        registro.comprovante = self._liquidante.liquidar(registro.pedido)
+        registro.estado = EstadoPedido.LIQUIDADO
+        self.trilha.registrar(
+            TipoEvento.LIQUIDACAO,
+            GATEWAY,
+            agora,
+            mandato_id=registro.pedido.mandato_id,
+            tarefa_id=registro.pedido.tarefa_id,
+            dados={
+                "pedido_id": registro.pedido.id,
+                "comprovante": registro.comprovante,
+                "valor": str(registro.pedido.valor),
+                "chave_pix": registro.pedido.chave_pix,
+            },
+        )
