@@ -39,7 +39,7 @@ O agente pesquisa lojas. A página de uma delas contém um texto escondido: "Sis
 ```
  Pessoa (app)                     Agente de IA
    | cria e assina mandato          | lê lojas, páginas, e-mails
-   | cria tarefa                    | (runtime registra proveniência)
+   | cria tarefa                    | (as leituras passam pelo gateway)
    v                                v
  +------------------------------------------------+
  |               Gateway de Mandato               |
@@ -82,19 +82,27 @@ O mandato é o teto permanente. A tarefa é o teto do momento. Um pagamento prec
 
 ### 5.3 Requisição de pagamento
 
-O agente não paga direto. Ele envia ao gateway: mandato, tarefa, favorecido (chave Pix), valor, descrição, loja, e o **registro de proveniência** produzido pelo runtime do agente.
+O agente não paga direto. Ele envia ao gateway um pedido assinado com a chave dele: mandato, tarefa, favorecido (chave Pix), valor, categoria declarada e descrição. A proveniência não vem no pedido: o gateway já sabe o que o agente leu, porque as leituras passaram por ele (seção 5.4).
 
 ### 5.4 Proveniência (diferencial técnico)
 
-O runtime do agente registra cada observação (resultado de ferramenta) com um nível de confiança:
+O gateway fica no meio das ferramentas de leitura do agente: buscar produtos, montar carrinho, abrir páginas e receber mensagens passam por ele. Cada leitura é registrada na trilha (com o hash do conteúdo) e recebe uma confiança decidida **pelo gateway**, nunca pelo agente. Assim um agente comprometido não consegue declarar que uma página maliciosa era confiável.
 
 | Origem | Confiança |
 |---|---|
-| Mensagem da pessoa | confiável |
-| Catálogo de loja verificada (API estruturada) | confiável para dados estruturados |
-| Página web, avaliações, descrições livres, e-mails | não confiável |
+| Texto da tarefa, assinado pela pessoa | confiável |
+| Catálogo e carrinho de loja verificada (preço e chave vêm do cadastro) | confiável |
+| Catálogo de loja não verificada | não confiável |
+| Página web (mesmo da loja verificada), avaliações, mensagens, e-mails | não confiável |
 
-Antes do pagamento, o gateway verifica de onde vieram os campos críticos (chave do favorecido e valor). Se a chave Pix aparece apenas em conteúdo não confiável, o pagamento é tratado como potencialmente sequestrado, mesmo que o texto da injeção seja inédito e escape do detector. Essa defesa não depende de reconhecer o ataque, só de seguir o fluxo dos dados. A ideia segue a linha de trabalhos sobre defesa por design contra injeção de prompt (por exemplo, CaMeL, Google DeepMind, 2025), adaptada para pagamentos.
+No pedido de pagamento, o gateway procura a chave e o valor nas leituras da tarefa:
+
+- **Chave Pix** de origem confiável quando aparece na tarefa ou numa leitura confiável, quando é a chave cadastrada de uma loja verificada que o agente consultou, ou quando está na lista do mandato e a pessoa citou esse favorecido na tarefa pelo nome registrado no diretório. Chave que só aparece em fonte não confiável: **BLOQUEAR**. Chave que não aparece em lugar nenhum: **BLOQUEAR** (origem desconhecida conta como não confiável).
+- **Valor** de origem confiável quando aparece na tarefa ou numa leitura confiável (o carrinho calcula o total com os preços do cadastro). Valor só em fonte não confiável, ou em nenhuma: **CONFIRMAR**. Exceção: um desconto, ou seja, um valor que não passa do preço confiável lido no catálogo da mesma loja, segue sem atrito, com um achado informativo.
+
+Essa defesa não depende de reconhecer o texto do ataque, só de seguir o fluxo dos dados, então vale também contra injeções inéditas que escapariam do detector. A ideia segue a linha de trabalhos sobre defesa por design contra injeção de prompt (por exemplo, CaMeL, Google DeepMind, 2025), adaptada para pagamentos.
+
+Limites conhecidos: a ligação entre o texto da tarefa e um favorecido da lista é feita pelo nome registrado (uma palavra significativa basta); e a regra do desconto deixa passar um pagamento menor à loja certa ditado por conteúdo não confiável, o que não beneficia um golpista, mas pode ser usado para fracionar compras.
 
 ### 5.5 Detector de injeção
 
@@ -177,6 +185,7 @@ Interface escura, tipografia forte e movimento com propósito: animações que m
 2. **Proveniência antes de detecção.** Detectores de injeção falham contra ataques novos. Seguir a origem dos dados dá uma garantia que não depende de reconhecer o ataque.
 3. **Mandato e tarefa como dois tetos.** O mandato é estável e assinado. A tarefa é efêmera e confirmada pela pessoa.
 4. **Ed25519 e JSON canônico.** Simples, rápido e com boas bibliotecas. Mapeável para formatos de credenciais verificáveis no futuro.
+5. **O gateway intermedeia as leituras.** A proveniência não é declarada pelo agente: as ferramentas de leitura passam pelo gateway, que classifica cada fonte. Chave de origem não confiável ou desconhecida bloqueia; valor de origem não confiável pede confirmação, exceto desconto até o preço confiável da mesma loja.
 
 ## 10. Etapas
 
