@@ -10,3 +10,4 @@ dist/
 *.sqlite
 *.db
 .env
+node_modules/

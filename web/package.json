@@ -1,0 +1,19 @@
+{
+  "name": "gateway-de-mandato-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Verificador da trilha auditável do Gateway de Mandato, em TypeScript puro para navegador e Node",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noble/ed25519": "3.3.0",
+    "@noble/hashes": "2.5.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
