@@ -197,6 +197,28 @@ const ESTILO_DA_GRAVIDADE: Record<TAchado["gravidade"], { rotulo: string; estilo
   info: { rotulo: "nota", estilo: "border-linha-forte text-tinta-3" },
 };
 
+/** Os motivos da decisão do gateway, cada um com a etiqueta da sua gravidade. */
+export function ListaDeAchados({ achados }: { achados: TAchado[] }) {
+  if (achados.length === 0) return null;
+  return (
+    <ul className="mt-4 space-y-2 border-t border-dashed border-linha pt-3">
+      {achados.map((achado, indice) => {
+        const gravidade = ESTILO_DA_GRAVIDADE[achado.gravidade];
+        return (
+          <li key={`${achado.codigo}-${indice}`} className="flex gap-2 text-sm">
+            <span
+              className={`h-fit shrink-0 border px-1.5 py-0.5 font-mono text-[10px] tracking-wider uppercase ${gravidade.estilo}`}
+            >
+              {gravidade.rotulo}
+            </span>
+            <span className="min-w-0 break-words text-tinta-2">{achado.mensagem}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function BlocoDecisao({ decisao }: { decisao: TDecisao }) {
   return (
     <Recibo className="mt-3" rotulo="Decisão do gateway">
@@ -211,23 +233,7 @@ function BlocoDecisao({ decisao }: { decisao: TDecisao }) {
         </span>
         <Selo estado={decisao.estado} />
       </div>
-      {decisao.achados.length > 0 && (
-        <ul className="mt-4 space-y-2 border-t border-dashed border-linha pt-3">
-          {decisao.achados.map((achado, indice) => {
-            const gravidade = ESTILO_DA_GRAVIDADE[achado.gravidade];
-            return (
-              <li key={`${achado.codigo}-${indice}`} className="flex gap-2 text-sm">
-                <span
-                  className={`h-fit shrink-0 border px-1.5 py-0.5 font-mono text-[10px] tracking-wider uppercase ${gravidade.estilo}`}
-                >
-                  {gravidade.rotulo}
-                </span>
-                <span className="min-w-0 break-words text-tinta-2">{achado.mensagem}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ListaDeAchados achados={decisao.achados} />
     </Recibo>
   );
 }
