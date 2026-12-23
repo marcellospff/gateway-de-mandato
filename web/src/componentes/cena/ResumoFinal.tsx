@@ -50,7 +50,7 @@ export function ResumoFinal({
         {proxima && (
           <BotaoLink href={`/cena/${proxima.id}`}>Próxima cena: {proxima.titulo}</BotaoLink>
         )}
-        <BotaoLink href="/trilha" variante="contorno">
+        <BotaoLink href={`/trilha?cena=${cena.cena.id}`} variante="contorno">
           Ver a trilha desta cena
         </BotaoLink>
         <BotaoLink href="/cena" variante="contorno">
