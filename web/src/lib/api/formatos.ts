@@ -13,6 +13,11 @@ export function formatarNumero(valor: number): string {
   return valor.toLocaleString("pt-BR");
 }
 
+/** Junta a contagem ao substantivo no número certo: "1 evento", "10 eventos". */
+export function quantos(n: number, singular: string, plural: string): string {
+  return `${formatarNumero(n)} ${n === 1 ? singular : plural}`;
+}
+
 /** Hash longo encurtado para caber na tela: "84dc5e8d…72102e52". */
 export function encurtarHash(hash: string, lado = 8): string {
   return hash.length <= lado * 2 + 1 ? hash : `${hash.slice(0, lado)}…${hash.slice(-lado)}`;

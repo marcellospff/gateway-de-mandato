@@ -8,7 +8,7 @@ import { Carregando, TelaDeErro } from "@/componentes/cena/EstadosDeTela";
 import { LinhaDoExtrato, Recibo } from "@/componentes/Recibo";
 import { ErroDaApi, listarCenas, rodarCena } from "@/lib/api/cliente";
 import type { TRespostaDaCena, TResumoDaCena } from "@/lib/api/esquemas";
-import { formatarNumero } from "@/lib/api/formatos";
+import { quantos } from "@/lib/api/formatos";
 import { adulterar, type TipoDeAdulteracao } from "@/lib/trilha/adulterar";
 import type { Evento, ResultadoVerificacao } from "@/lib/trilha/trilha";
 import { verificarTrilha } from "@/lib/trilha/trilha";
@@ -19,7 +19,7 @@ type Fase = "carregando" | "erro" | "pronta";
 function textoDoServidor(resposta: TRespostaDaCena): string {
   const v = resposta.trilha.verificacao;
   return v.integra
-    ? `íntegra, ${formatarNumero(v.eventos_verificados)} eventos`
+    ? `íntegra, ${quantos(v.eventos_verificados, "evento", "eventos")}`
     : `problema no evento ${v.seq_com_problema}`;
 }
 
@@ -33,6 +33,7 @@ export function PainelDaTrilha({ cenaInicial }: { cenaInicial: string | null }) 
   const [cenas, setCenas] = useState<TResumoDaCena[]>([]);
   const [listaFalhou, setListaFalhou] = useState(false);
   const [cenaId, setCenaId] = useState<string | null>(cenaInicial);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [resposta, setResposta] = useState<TRespostaDaCena | null>(null);
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [resultado, setResultado] = useState<ResultadoVerificacao | null>(null);
@@ -76,6 +77,12 @@ export function PainelDaTrilha({ cenaInicial }: { cenaInicial: string | null }) 
       })
       .catch((erro: unknown) => {
         if (!vivo) return;
+        // Cena pedida na URL que não existe: cai na primeira, com aviso curto.
+        if (erro instanceof ErroDaApi && erro.status === 404 && cenaId !== null) {
+          setAviso(`Não existe cena "${cenaId}". Abrimos a primeira.`);
+          setCenaId(null);
+          return;
+        }
         setMensagemDeErro(
           erro instanceof ErroDaApi ? erro.message : "Algo deu errado. Tente de novo.",
         );
@@ -84,7 +91,7 @@ export function PainelDaTrilha({ cenaInicial }: { cenaInicial: string | null }) 
     return () => {
       vivo = false;
     };
-  }, [idEfetivo, tentativa]);
+  }, [idEfetivo, tentativa, cenaId]);
 
   // A verificação roda aqui, no navegador, sempre que a fita muda, inclusive
   // depois de cada adulteração. O que o servidor disse é só referência.
@@ -148,7 +155,10 @@ export function PainelDaTrilha({ cenaInicial }: { cenaInicial: string | null }) 
           <select
             id="seletor-cena"
             value={resposta.cena.id}
-            onChange={(e) => setCenaId(e.target.value)}
+            onChange={(e) => {
+              setAviso(null);
+              setCenaId(e.target.value);
+            }}
             className="mt-1 block w-full border-[1.5px] border-tinta bg-recibo px-3 py-2.5 text-sm text-tinta"
           >
             {cenas.map((cena) => (
@@ -159,10 +169,18 @@ export function PainelDaTrilha({ cenaInicial }: { cenaInicial: string | null }) 
           </select>
         </div>
       )}
+      {aviso && (
+        <p role="status" className="mt-2 font-mono text-xs text-confirmacao">
+          {aviso}
+        </p>
+      )}
 
       <Recibo rotulo="Sem confiar no servidor" titulo="Verificação no navegador" className="mt-8">
         <LinhaDoExtrato rotulo="cena" valor={resposta.cena.titulo} />
-        <LinhaDoExtrato rotulo="eventos na fita" valor={formatarNumero(eventos.length)} />
+        <LinhaDoExtrato
+          rotulo="eventos na fita"
+          valor={quantos(eventos.length, "evento", "eventos")}
+        />
         <LinhaDoExtrato rotulo="o servidor afirma" valor={textoDoServidor(resposta)} />
         <div aria-live="polite" className="mt-3 border-t border-dashed border-linha pt-3">
           {conferindo || resultado === null ? (
@@ -176,7 +194,11 @@ export function PainelDaTrilha({ cenaInicial }: { cenaInicial: string | null }) 
                   Trilha íntegra
                 </span>
                 <span className="font-mono text-sm">
-                  {formatarNumero(resultado.eventos_verificados)} eventos conferidos
+                  {quantos(
+                    resultado.eventos_verificados,
+                    "evento conferido",
+                    "eventos conferidos",
+                  )}
                 </span>
               </p>
               <p className="mt-2 text-sm text-tinta-2">
@@ -196,8 +218,12 @@ export function PainelDaTrilha({ cenaInicial }: { cenaInicial: string | null }) 
               </p>
               <p className="mt-2 text-sm text-tinta-2">{resultado.motivo}.</p>
               <p className="mt-1 text-sm text-tinta-3">
-                {formatarNumero(resultado.eventos_verificados)} eventos conferidos antes
-                da quebra; daí em diante, o navegador não confia em mais nada.
+                {quantos(
+                  resultado.eventos_verificados,
+                  "evento conferido",
+                  "eventos conferidos",
+                )}{" "}
+                antes da quebra; daí em diante, o navegador não confia em mais nada.
               </p>
             </>
           )}
@@ -229,7 +255,7 @@ export function PainelDaTrilha({ cenaInicial }: { cenaInicial: string | null }) 
           eventos={eventos}
           originais={originais}
           ancora={resposta.trilha.ancora}
-          seqComProblema={resultado?.seq_com_problema ?? null}
+          resultado={resultado}
           modoAdulterar={modoAdulterar}
           aoAdulterar={aoAdulterar}
         />
