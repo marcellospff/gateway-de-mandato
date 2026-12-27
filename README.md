@@ -103,6 +103,10 @@ cd web && npm test
 
 Veja o [documento de design](docs/design.md) para a arquitetura completa.
 
+## Autor
+
+Feito por Marcello Siqueira ([LinkedIn](https://www.linkedin.com/in/marcello-spff)).
+
 ## Licença
 
 MIT
