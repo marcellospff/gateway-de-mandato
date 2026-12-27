@@ -6,7 +6,9 @@ A pessoa dá ao agente uma procuração digital, o **mandato**: limite de valor,
 
 Tudo roda contra um simulador de Pix, sem dinheiro real. É uma arquitetura pronta para piloto, avaliada em simulador, não um produto validado com dados reais.
 
-![Página inicial do site da demo](docs/imagens/inicio.png)
+**Demo ao vivo: [gateway-de-mandato.vercel.app](https://gateway-de-mandato.vercel.app)**
+
+[![Página inicial do site da demo](docs/imagens/inicio.png)](https://gateway-de-mandato.vercel.app)
 
 ## O problema
 
