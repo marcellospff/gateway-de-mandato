@@ -7,6 +7,10 @@
 
 import { z } from "zod";
 
+// A CSP de produção não permite eval: a compilação JIT dos esquemas fica desligada,
+// senão o navegador bloqueia cada parse com uma violação de script-src.
+z.config({ jitless: true });
+
 export const Reais = z.string().regex(/^-?\d+(\.\d{1,2})?$/, "valor em reais com até 2 casas");
 
 export const Categoria = z.enum([
