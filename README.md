@@ -46,6 +46,14 @@ npm run dev
 
 O site abre em `http://localhost:3000` e, em desenvolvimento, repassa `/api` para a porta 8000. Em produção, site e API ficam no mesmo domínio da Vercel (veja `vercel.json`). As proteções do site e da API estão em [docs/seguranca.md](docs/seguranca.md).
 
+Os testes de ponta a ponta sobem o site de produção (`npm run build` antes) e a API sozinhos, nos dois tamanhos de tela:
+
+```bash
+cd web
+npx playwright install chromium
+npm run e2e
+```
+
 Se a API mudar de formato, regenere os exemplos que o site usa nos testes de contrato:
 
 ```bash
