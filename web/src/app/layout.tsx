@@ -21,6 +21,17 @@ export const metadata: Metadata = {
   description:
     "Um porteiro para pagamentos feitos por agentes de IA: mandato assinado, proveniência, detector de injeção e trilha à prova de adulteração, num simulador de Pix.",
   robots: { index: true, follow: true },
+  // A imagem vem de app/opengraph-image.png; na Vercel, o Next completa o endereço
+  // absoluto com o domínio de produção.
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Gateway de Mandato",
+    title: "Gateway de Mandato",
+    description:
+      "O agente pede, o gateway confere: mandato assinado, proveniência e trilha auditável para pagamentos feitos por agentes de IA, num simulador de Pix.",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
