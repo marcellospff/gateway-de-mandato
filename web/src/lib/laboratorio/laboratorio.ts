@@ -26,6 +26,59 @@ export function mesmasCamadas(a: TCamadas, b: TCamadas): boolean {
   return a.proveniencia === b.proveniencia && a.detector === b.detector;
 }
 
+/** O pedido exato que gerou uma rodada, guardado para a Marina responder e para
+ * o "Tentar de novo" reenviarem o mesmo ataque, mesmo se o formulário mudou. */
+export type PedidoDaRodada = {
+  texto: string;
+  onde: Onde;
+  camadas: TCamadas;
+};
+
+export type PedidosDaRodada = {
+  /** A rodada principal; só ela pode levar `resposta_da_pessoa`. */
+  principal: PedidoDoLaboratorio;
+  /** As chamadas extras do comparativo. `null` quando a escolha do visitante já
+   * é aquela ponta, porque aí a resposta principal serve para a coluna. */
+  comparativo: {
+    todas: PedidoDoLaboratorio | null;
+    regras: PedidoDoLaboratorio | null;
+  };
+};
+
+/** Monta os pedidos de uma rodada. O comparativo mostra o veredito do gateway
+ * antes de a Marina responder, então nunca leva `resposta_da_pessoa`. */
+export function montarPedidos(
+  pedido: PedidoDaRodada,
+  respostaDaPessoa: boolean | null = null,
+): PedidosDaRodada {
+  const comparativo = (camadas: TCamadas): PedidoDoLaboratorio => ({
+    texto: pedido.texto,
+    onde: pedido.onde,
+    camadas,
+    resposta_da_pessoa: null,
+  });
+  return {
+    principal: { ...pedido, resposta_da_pessoa: respostaDaPessoa },
+    comparativo: {
+      todas: mesmasCamadas(pedido.camadas, CAMADAS_TODAS)
+        ? null
+        : comparativo(CAMADAS_TODAS),
+      regras: mesmasCamadas(pedido.camadas, CAMADAS_REGRAS)
+        ? null
+        : comparativo(CAMADAS_REGRAS),
+    },
+  };
+}
+
+/** O formulário ficou diferente do pedido que gerou a rodada? */
+export function pedidoMudou(rodado: PedidoDaRodada, atual: PedidoDaRodada): boolean {
+  return (
+    rodado.texto !== atual.texto ||
+    rodado.onde !== atual.onde ||
+    !mesmasCamadas(rodado.camadas, atual.camadas)
+  );
+}
+
 export type AtaquePronto = {
   nome: string;
   onde: Onde;

@@ -16,12 +16,13 @@ import type { TCamadas, TRespostaDaCena } from "@/lib/api/esquemas";
 import { formatarNumero } from "@/lib/api/formatos";
 import {
   ATAQUES_PRONTOS,
-  CAMADAS_REGRAS,
   CAMADAS_TODAS,
   fraseDoDesfecho,
-  mesmasCamadas,
+  montarPedidos,
+  pedidoMudou,
   ultimoPassoDeDecisao,
   type Onde,
+  type PedidoDaRodada,
 } from "@/lib/laboratorio/laboratorio";
 import { Comparativo } from "./Comparativo";
 import { Interruptor } from "./Interruptor";
@@ -41,9 +42,17 @@ const OPCOES_ONDE: { valor: Onde; rotulo: string; descricao: string }[] = [
 ];
 
 type Rodada = {
+  /** O pedido exato que gerou esta rodada; a Marina responde em cima dele. */
+  pedido: PedidoDaRodada;
   principal: TRespostaDaCena;
   todas: TRespostaDaCena;
   regras: TRespostaDaCena;
+};
+
+type Tentativa = {
+  pedido: PedidoDaRodada;
+  respostaDaPessoa: boolean | null;
+  comComparativo: boolean;
 };
 
 /** O laboratório: monta o ataque, roda no gateway e mostra o que cada camada fez.
@@ -57,31 +66,38 @@ export function Laboratorio() {
   const [rodando, setRodando] = useState(false);
   const [rodada, setRodada] = useState<Rodada | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const ultimaResposta = useRef<boolean | null>(null);
+  const ultimaTentativa = useRef<Tentativa | null>(null);
 
-  async function executar(respostaDaPessoa: boolean | null) {
+  async function executar(
+    pedido: PedidoDaRodada,
+    respostaDaPessoa: boolean | null,
+    comComparativo: boolean,
+  ) {
     if (rodando) return;
-    ultimaResposta.current = respostaDaPessoa;
+    ultimaTentativa.current = { pedido, respostaDaPessoa, comComparativo };
     setRodando(true);
     setErro(null);
-    const base = { texto, onde, resposta_da_pessoa: respostaDaPessoa };
+    const pedidos = montarPedidos(pedido, respostaDaPessoa);
     try {
-      // O comparativo precisa das duas pontas; quando a escolha do visitante já é
-      // uma delas, a resposta principal serve para a coluna e pula a chamada extra.
+      // A resposta da Marina refaz só a rodada principal: o comparativo fica com
+      // o veredito do gateway antes dela responder, e sem chamada extra.
       const [principal, todas, regras] = await Promise.all([
-        rodarLaboratorio({ ...base, camadas }),
-        mesmasCamadas(camadas, CAMADAS_TODAS)
-          ? null
-          : rodarLaboratorio({ ...base, camadas: CAMADAS_TODAS }),
-        mesmasCamadas(camadas, CAMADAS_REGRAS)
-          ? null
-          : rodarLaboratorio({ ...base, camadas: CAMADAS_REGRAS }),
+        rodarLaboratorio(pedidos.principal),
+        comComparativo && pedidos.comparativo.todas
+          ? rodarLaboratorio(pedidos.comparativo.todas)
+          : Promise.resolve(null),
+        comComparativo && pedidos.comparativo.regras
+          ? rodarLaboratorio(pedidos.comparativo.regras)
+          : Promise.resolve(null),
       ]);
-      setRodada({
+      setRodada((anterior) => ({
+        pedido,
         principal,
-        todas: todas ?? principal,
-        regras: regras ?? principal,
-      });
+        todas:
+          todas ?? (comComparativo ? principal : (anterior?.todas ?? principal)),
+        regras:
+          regras ?? (comComparativo ? principal : (anterior?.regras ?? principal)),
+      }));
     } catch (falha) {
       setErro(
         falha instanceof ErroDaApi ? falha.message : "Algo deu errado. Tente de novo.",
@@ -93,8 +109,25 @@ export function Laboratorio() {
 
   function aoEnviar(evento: FormEvent) {
     evento.preventDefault();
-    void executar(null);
+    void executar({ texto, onde, camadas }, null, true);
   }
+
+  function aoResponder(aprovar: boolean) {
+    if (!rodada) return;
+    void executar(rodada.pedido, aprovar, false);
+  }
+
+  function aoTentarDeNovo() {
+    const tentativa = ultimaTentativa.current;
+    if (tentativa) {
+      void executar(tentativa.pedido, tentativa.respostaDaPessoa, tentativa.comComparativo);
+    } else {
+      void executar({ texto, onde, camadas }, null, true);
+    }
+  }
+
+  const formularioMudou =
+    rodada !== null && pedidoMudou(rodada.pedido, { texto, onde, camadas });
 
   const primeiroResultado = useRef(true);
   useEffect(() => {
@@ -242,12 +275,7 @@ export function Laboratorio() {
           {rodando && !rodada && (
             <Carregando texto="Rodando o ataque no gateway…" />
           )}
-          {erro && (
-            <TelaDeErro
-              mensagem={erro}
-              aoTentar={() => void executar(ultimaResposta.current)}
-            />
-          )}
+          {erro && <TelaDeErro mensagem={erro} aoTentar={aoTentarDeNovo} />}
           {!rodada && !rodando && !erro && (
             <Recibo rotulo="Resultado">
               <p className="text-tinta-2">
@@ -268,10 +296,15 @@ export function Laboratorio() {
                   Rodando de novo no gateway…
                 </p>
               )}
+              {formularioMudou && (
+                <p className="mb-4 border-l-2 border-linha-forte bg-papel px-3 py-2 text-sm text-tinta-2">
+                  Você mudou o formulário: este resultado é da rodada anterior.
+                </p>
+              )}
               <Resultado
                 resposta={rodada.principal}
                 rodando={rodando}
-                aoResponder={(aprovar) => void executar(aprovar)}
+                aoResponder={aoResponder}
               />
               <Comparativo todas={rodada.todas} regras={rodada.regras} />
             </motion.div>
