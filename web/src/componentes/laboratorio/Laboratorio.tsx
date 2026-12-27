@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Botao } from "@/componentes/Botao";
 import { CartaoDoPasso } from "@/componentes/cena/CartaoDoPasso";
 import { Carregando, TelaDeErro } from "@/componentes/cena/EstadosDeTela";
+import { Interruptor } from "@/componentes/Interruptor";
 import { Recibo } from "@/componentes/Recibo";
 import {
   ErroDaApi,
@@ -25,7 +26,6 @@ import {
   type PedidoDaRodada,
 } from "@/lib/laboratorio/laboratorio";
 import { Comparativo } from "./Comparativo";
-import { Interruptor } from "./Interruptor";
 import { Resultado } from "./Resultado";
 
 const OPCOES_ONDE: { valor: Onde; rotulo: string; descricao: string }[] = [
